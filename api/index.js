@@ -19,6 +19,7 @@ async function connectDB() {
       Settings: mongoose.models.Settings || mongoose.model('Settings', new mongoose.Schema({
         key: { type: String, unique: true },
         profitPercentage: { type: Number, default: 40 },
+        iqdRate: { type: Number, default: 1700 },
         qicard: { type: String, default: '0000000000' },
         usdt: { type: String, default: 'TYourAdminWalletAddressHere...' },
         botToken: { type: String, default: '' },
@@ -52,14 +53,62 @@ async function connectDB() {
   return models;
 }
 
-async function kd1sPost(params) {
-  const res = await fetch('https://kd1s.com/api/v2', {
+function getApiKey() {
+  return (process.env.DRIPFEED_API_KEY || process.env.SMM_API_KEY || process.env.KD1S_API_KEY || '').trim();
+}
+
+async function smmPost(params) {
+  const res = await fetch('https://dripfeedpanel.com/api/v2', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(params).toString()
   });
   const text = await res.text();
-  try { return JSON.parse(text); } catch (_) { return { error: 'KD1S Error: ' + text.slice(0, 60) }; }
+  try { return JSON.parse(text); } catch (_) { return { error: 'Provider Error: ' + text.slice(0, 60) }; }
+}
+
+// فلتەر و ڕێزبەندیا زیرەک: بەس خزمەتگوزاریێت کێمتر ژ 2$ و ب زەمان و هاتنە دەستپێکێ
+function filterAndRankServices(rawList, profit, iqdRate) {
+  const badRegex = /\b(no\s*refill|without\s*refill|non\s*refill|high\s*drop|slow|disabled|test\s*service)\b|بدون\s*ضمان|بدون\s*تعويض|لا\s*يوجد\s*ضمان|نقص\s*عالي|بطيء/i;
+  const guaranteeRegex = /\b(refill|30\s*d|30\s*day|60\s*d|90\s*d|365\s*d|lifetime|non[\s-]*drop|no\s*drop|guaranteed)\b|ضمان|تعويض|بدون\s*نقص/i;
+  const topBoostRegex = /\b(instant|fast|super\s*fast|working|updated|new|hq|real|best|top)\b|فوري|سريع|تحديث|جديد|حقيقي|🔥|⭐|⚡/i;
+
+  const filtered = [];
+
+  for (const s of rawList) {
+    const baseRate = parseFloat(s.rate || 0);
+    // مەرجێ ئێکێ: بها د سێرڤەری دا ژ $2 نەبوریت
+    if (!baseRate || baseRate <= 0 || baseRate > 2) continue;
+
+    const fullText = `${s.name || ''} ${s.category || ''}`;
+    // مەرجێ دووێ: خزمەتگوزاریێت بێ زەمان و خراب لادەت
+    if (s.refill === false || badRegex.test(fullText)) continue;
+
+    const hasGuarantee = s.refill === true || guaranteeRegex.test(fullText);
+    const isTopSpeedOrNew = topBoostRegex.test(fullText);
+
+    // پلەبەندیکرن دا باشترین بهێنە دەستپێکا لیستێ
+    let priority = 3;
+    if (hasGuarantee && isTopSpeedOrNew) priority = 1;
+    else if (hasGuarantee) priority = 2;
+
+    const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
+    const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
+
+    filtered.push({
+      ...s,
+      rate: sellUsd.toFixed(4),
+      rateIqd,
+      priority,
+      average_time: s.average_time || s.avg_time || '',
+      start_time: s.start_time || '',
+      desc: s.desc || s.description || ''
+    });
+  }
+
+  // ڕێزبەندی: پلەیا ئێکێ (باشترین و ب زەمان) ل دەستپێکێ، پاشان ژ ئەرزانترین بۆ گرانترین
+  filtered.sort((a, b) => (a.priority - b.priority) || (a.rateIqd - b.rateIqd));
+  return filtered;
 }
 
 async function sendAlert(db, text) {
@@ -76,16 +125,16 @@ async function sendAlert(db, text) {
   } catch (_) {}
 }
 
-// پشکنینا داواکارییان د kd1s دا و زڤڕاندنا پارەی ب شێوەیێ ئۆتۆماتیکی
+// پشکنینا داواکارییان د DripFeedPanel دا و زڤڕاندنا پارەی ب شێوەیێ ئۆتۆماتیکی
 async function syncUserOrders(db, tid) {
   const orders = await db.Order.find({ telegramId: tid }).sort({ createdAt: -1 }).limit(20);
-  const apiKey = (process.env.KD1S_API_KEY || '').trim();
+  const apiKey = getApiKey();
   const activeIds = orders.filter(o => o.orderId && o.status === 'In Progress').map(o => o.orderId);
   let newBalance;
 
   if (apiKey && activeIds.length > 0) {
     try {
-      const stData = await kd1sPost({ key: apiKey, action: 'status', orders: activeIds.join(',') });
+      const stData = await smmPost({ key: apiKey, action: 'status', orders: activeIds.join(',') });
       if (stData && typeof stData === 'object' && !stData.error) {
         let refundTotal = 0;
         for (const o of orders) {
@@ -188,34 +237,32 @@ module.exports = async (req, res) => {
     }
 
     if (path === '/api/services') {
-      const apiKey = (process.env.KD1S_API_KEY || '').trim();
-      if (!apiKey) return res.status(200).json({ success: false, error: 'KD1S_API_KEY missing' });
+      const apiKey = getApiKey();
+      if (!apiKey) return res.status(200).json({ success: false, error: 'DRIPFEED_API_KEY missing' });
 
       let profit = 0.40;
+      let iqdRate = 1700;
       try {
         const db = await connectDB();
         if (db) {
           const s = await db.Settings.findOne({ key: 'main' });
-          if (s && typeof s.profitPercentage === 'number') profit = s.profitPercentage / 100;
+          if (s) {
+            if (typeof s.profitPercentage === 'number') profit = s.profitPercentage / 100;
+            if (typeof s.iqdRate === 'number' && s.iqdRate > 0) iqdRate = s.iqdRate;
+          }
         }
       } catch (_) {}
 
-      const data = await kd1sPost({ key: apiKey, action: 'services' });
+      const data = await smmPost({ key: apiKey, action: 'services' });
       if (!Array.isArray(data)) return res.status(200).json({ success: false, error: (data && data.error) || 'Invalid Key' });
-      const services = data.map(s => ({
-        ...s,
-        rate: (parseFloat(s.rate || 0) * (1 + profit)).toFixed(4),
-        average_time: s.average_time || s.avg_time || '',
-        start_time: s.start_time || '',
-        desc: s.desc || s.description || ''
-      }));
-      return res.status(200).json({ success: true, services });
+
+      const services = filterAndRankServices(data, profit, iqdRate);
+      return res.status(200).json({ success: true, iqdRate, services });
     }
 
     const db = await connectDB();
     if (!db) return res.status(200).json({ success: false, error: 'DB Error' });
 
-    // ل دەمێ ڤەکرنا ئەپێ ئێکسەر داواکارییان دپشکنیت و ئەگەر کەنسل ببن پارەی دزڤڕینیت
     if (path === '/api/user') {
       const { telegramId, username, firstName } = body;
       if (!telegramId) return res.status(200).json({ success: false });
@@ -236,16 +283,18 @@ module.exports = async (req, res) => {
       const user = await db.User.findOne({ telegramId });
       if (!user) return res.status(200).json({ success: false, error: 'User not found' });
 
-      const apiKey = (process.env.KD1S_API_KEY || '').trim();
-      const list = await kd1sPost({ key: apiKey, action: 'services' });
+      const apiKey = getApiKey();
+      const list = await smmPost({ key: apiKey, action: 'services' });
       const svc = Array.isArray(list) ? list.find(s => String(s.service || s.id) === String(serviceId)) : null;
       if (!svc) return res.status(200).json({ success: false, error: 'Service not found' });
 
       const settings = await db.Settings.findOne({ key: 'main' });
       const profit = settings ? (settings.profitPercentage / 100) : 0.40;
+      const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
 
       const rawCost = (quantity / 1000) * parseFloat(svc.rate) * (1 + profit);
       const cost = Math.max(0.0001, parseFloat(rawCost.toFixed(4)));
+      const costIqd = Math.round(cost * iqdRate);
 
       if (user.balance < cost) return res.status(200).json({ success: false, error: 'Insufficient balance!' });
 
@@ -254,23 +303,23 @@ module.exports = async (req, res) => {
 
       if (((settings && settings.approvalMode) || 'auto') === 'manual') {
         const p = await db.Order.create({ telegramId, username, serviceId, serviceName: svc.name, link, quantity, cost, status: 'Pending Approval' });
-        await sendAlert(db, `⏳ <b>داواکارییا په‌ندینگ #${p._id}</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n📦 <b>خزمەتگوزاری:</b> #${serviceId} (${svc.name})\n🔗 <b>لینک:</b> ${link}\n🔢 <b>چەنداتی:</b> ${quantity}\n💰 <b>کوژمە:</b> $${cost}`);
+        await sendAlert(db, `⏳ <b>داواکارییا په‌ندینگ #${p._id}</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n📦 <b>خزمەتگوزاری:</b> #${serviceId} (${svc.name})\n🔗 <b>لینک:</b> ${link}\n🔢 <b>چەنداتی:</b> ${quantity}\n💰 <b>کوژمە:</b> ${costIqd.toLocaleString()} IQD (${cost.toFixed(2)} USDT)`);
         return res.status(200).json({ success: true, pending: true });
       }
 
-      const kd = await kd1sPost({ key: apiKey, action: 'add', service: serviceId, link, quantity });
-      if (kd && kd.order) {
+      const orderRes = await smmPost({ key: apiKey, action: 'add', service: serviceId, link, quantity });
+      if (orderRes && orderRes.order) {
         user.balance = Math.max(0, parseFloat((user.balance - cost).toFixed(4)));
         await user.save();
+        const remIqd = Math.round(user.balance * iqdRate);
 
-        await db.Order.create({ telegramId, username, orderId: String(kd.order), serviceId, serviceName: svc.name, link, quantity, cost, status: 'In Progress' });
-        await sendAlert(db, `✅ <b>داواکارییا سه‌رکه‌فتی #${kd.order}</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n📦 <b>خزمەتگوزاری:</b> #${serviceId} (${svc.name})\n🔗 <b>لینک:</b> ${link}\n🔢 <b>چەنداتی:</b> ${quantity}\n💸 <b>کوژمە:</b> $${cost}\n💳 <b>ماوەیا باڵانسی:</b> $${user.balance.toFixed(2)}`);
-        return res.status(200).json({ success: true, orderId: kd.order, newBalance: user.balance });
+        await db.Order.create({ telegramId, username, orderId: String(orderRes.order), serviceId, serviceName: svc.name, link, quantity, cost, status: 'In Progress' });
+        await sendAlert(db, `✅ <b>داواکارییا سه‌رکه‌فتی #${orderRes.order}</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n📦 <b>خزمەتگوزاری:</b> #${serviceId} (${svc.name})\n🔗 <b>لینک:</b> ${link}\n🔢 <b>چەنداتی:</b> ${quantity}\n💸 <b>کوژمە:</b> ${costIqd.toLocaleString()} IQD (${cost.toFixed(2)} USDT)\n💳 <b>ماوەیا باڵانسی:</b> ${remIqd.toLocaleString()} IQD (${user.balance.toFixed(2)} USDT)`);
+        return res.status(200).json({ success: true, orderId: orderRes.order, newBalance: user.balance });
       }
-      return res.status(200).json({ success: false, error: (kd && kd.error) || 'Order failed' });
+      return res.status(200).json({ success: false, error: (orderRes && orderRes.error) || 'Order failed' });
     }
 
-    // پشکنین ل دەمێ ڤەکرنا بەشێ History ژی
     if (path.startsWith('/api/orders/')) {
       const tid = path.split('/').pop();
       const syncRes = await syncUserOrders(db, tid);
@@ -284,7 +333,7 @@ module.exports = async (req, res) => {
       const uTag = username ? `@${username}` : 'No Username';
       const uIdStr = telegramId || 'Unknown ID';
 
-      // شەحنکرنا ئۆتۆماتیکی یا USDT: هەر 1 USDT = 1.7$
+      // شەحنکرنا ئۆتۆماتیکی یا USDT (1 USDT = 1,700 IQD)
       if (method === 'USDT' && note) {
         const txMatch = String(note).match(/[a-fA-F0-9]{64}/);
         if (txMatch) {
@@ -294,16 +343,17 @@ module.exports = async (req, res) => {
             return res.status(200).json({ success: false, error: 'TXID already used!' });
           }
           const settings = await db.Settings.findOne({ key: 'main' });
+          const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
           const check = await verifyUsdtTrc20(txid, settings && settings.usdt);
           if (check && check.valid) {
             const user = await db.User.findOne({ telegramId });
             if (user) {
-              const usdtMultiplier = 1.7;
-              const creditedAmount = parseFloat((check.amount * usdtMultiplier).toFixed(4));
+              const creditedAmount = parseFloat(check.amount.toFixed(4));
+              const creditedIqd = Math.round(creditedAmount * iqdRate);
               user.balance = parseFloat((user.balance + creditedAmount).toFixed(4));
               await user.save();
               await db.Refill.create({ telegramId, username, method, amount: creditedAmount, note, txid, status: 'Approved' });
-              await sendAlert(db, `✅ <b>شەحنکرنا ئۆتۆماتیکی USDT!</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n🪙 <b>USDT یێ گەهشتی:</b> ${check.amount} USDT\n💵 <b>باڵانسێ زێدەبوویی (×1.7):</b> $${creditedAmount}\n🔗 <b>TXID:</b> <code>${txid}</code>`);
+              await sendAlert(db, `✅ <b>شەحنکرنا ئۆتۆماتیکی USDT!</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n🪙 <b>USDT یێ گەهشتی:</b> ${creditedAmount} USDT\n💵 <b>ب دیناری (×${iqdRate}):</b> ${creditedIqd.toLocaleString()} IQD\n🔗 <b>TXID:</b> <code>${txid}</code>`);
               return res.status(200).json({ success: true, autoCredited: true, creditedAmount, newBalance: user.balance });
             }
           }
@@ -327,11 +377,17 @@ module.exports = async (req, res) => {
 
     if (path === '/api/admin/add-balance') {
       if (body.username !== adminU || body.password !== adminP) return res.status(200).json({ success: false });
+      const settings = await db.Settings.findOne({ key: 'main' });
+      const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
+      const amountIqd = parseFloat(body.amountIqd || body.amount || 0);
+      const amountUsd = parseFloat((amountIqd / iqdRate).toFixed(4));
+
       let user = await db.User.findOne({ telegramId: body.targetTelegramId });
       if (!user) user = await db.User.create({ telegramId: body.targetTelegramId, balance: 0 });
-      user.balance = parseFloat((user.balance + parseFloat(body.amount)).toFixed(4));
+      user.balance = parseFloat((user.balance + amountUsd).toFixed(4));
       await user.save();
-      return res.status(200).json({ success: true, newBalance: user.balance });
+      const newBalanceIqd = Math.round(user.balance * iqdRate);
+      return res.status(200).json({ success: true, newBalance: user.balance, newBalanceIqd });
     }
 
     if (path === '/api/admin/settings') {
@@ -340,6 +396,7 @@ module.exports = async (req, res) => {
       if (!s) s = new db.Settings({ key: 'main' });
       Object.assign(s, {
         profitPercentage: body.profitPercentage,
+        iqdRate: Number(body.iqdRate) || 1700,
         qicard: body.qicard,
         usdt: body.usdt,
         botToken: body.botToken,
