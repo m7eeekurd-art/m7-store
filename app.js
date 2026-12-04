@@ -87,8 +87,8 @@ const PHRASES=[
   ["يعمل علي تحديث جديد","Working After New Update","يعمل على التحديث الجديد","پشتی ئەپدەیتا نوو کار دکەن"],
   ["تعمل بعد التحديث","Working After Update","تعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["يعمل بعد التحديث","Working After Update","يعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
-  ["تعمل بعد تحديث","Working After Update","تعمل بعد تحديث","پشتی ئەپدەیتێ کار دکەن"],
-  ["يعمل بعد تحديث","Working After Update","يعمل بعد تحديث","پشتی ئەپدەیتێ کار دکەن"],
+  ["تعمل بعد تحديث","Working After Update","تعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
+  ["يعمل بعد تحديث","Working After Update","يعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["تعمل دائما","Always Working","تعمل دائماً","هەردەم کار دکەت"],
   ["يعمل دائما","Always Working","يعمل دائماً","هەردەم کار دکەت"],
   ["الضمان الذهبي","Golden Guarantee","الضمان الذهبي","گەرەنتییا زێڕین"],
@@ -677,14 +677,34 @@ function detPlat(c,n){
   return matchPlatStr(c)||matchPlatStr(n)||'Other';
 }
 
+function detectTypeFromStr(raw){
+  const s=String(raw||'').toLowerCase();
+  if(!s)return'';
+  // پشکنینا خزمەتگوزاریێن لێکدای دا تێکەل نەبن
+  if(/\b(?:comment|comments|reel|reels|story|stories|video|videos|post|posts|photo|photos|short|shorts|live)\s*(?:likes?|reactions?)\b|لايك(?:ات)?\s*(?:تعليق|ستوري|ريلز|فيديو|منشور)|اعجاب(?:ات)?\s*(?:تعليق|ستوري|ريلز|فيديو|منشور)/.test(s))return'like';
+  if(/\b(?:reel|reels|story|stories|video|videos|post|posts|photo|photos|short|shorts|live|stream)\s*(?:views?|impressions?|watch)\b|مشاهد(?:ات|ة)?\s*(?:ستوري|ريلز|فيديو|بث|منشور)/.test(s))return'view';
+  if(/\b(?:reel|reels|story|stories|video|videos|post|posts|photo|photos|short|shorts|live)\s*(?:comments?|replies)\b|تعليق(?:ات)?\s*(?:ريلز|فيديو|منشور)|كومنت(?:ات)?\s*(?:ريلز|فيديو|منشور)/.test(s))return'comment';
+
+  // لادانا تێبینیێن ناڤ کڤانان [Real Members] یان (From Followers)
+  const core=s.replace(/\[[^\]]*\]|\([^)]*\)/g,' ');
+
+  // دیتنا ئێکەم پەیڤا سەرەکی د ناڤ ناڤنیشانی دا
+  const checks=[
+    ['follower',/\bfollowers?\b|\bsubscribers?\b|\bmembers?\b|فۆڵۆو\S*|متابع\S*|مشترك\S*|أعضاء|اعضاء|عضو|ئەندام\S*/],
+    ['like',/\blikes?\b|\breactions?\b|لايك\S*|لایک\S*|اعجاب\S*|إعجاب\S*|تفاعل\S*/],
+    ['view',/\bviews?\b|\bstor(?:y|ies)\b|\breels?\b|\bshorts?\b|\bwatch\b|\bimpressions?\b|بینین\S*|مشاهد\S*|ستوري|ستۆری|ريلز|ڕیلز|ڕیڵز/],
+    ['comment',/\bcomments?\b|\brepl(?:y|ies)\b|تعليق\S*|كومنت\S*|کۆمێنت\S*/]
+  ];
+  let bestTp='',bestIdx=1e9;
+  for(let i=0;i<checks.length;i++){
+    const m=core.match(checks[i][1]);
+    if(m&&m.index<bestIdx){bestIdx=m.index;bestTp=checks[i][0];}
+  }
+  return bestTp;
+}
+
 function detType(c,n){
-  const f=(c+' '+n).toLowerCase();
-  if(/comment\s*likes?|لايك(?:ات)?\s*تعليق|اعجاب(?:ات)?\s*تعليق/.test(f))return'like';
-  if(/\bfollower|\bsubscriber|\bmember|فۆڵۆو|متابع|مشترك|أعضاء|اعضاء|ئەندام/.test(f))return'follower';
-  if(/\blike|\breaction|لايك|لایک|اعجاب|إعجاب|تفاعل/.test(f))return'like';
-  if(/\bview|\bstory|\bstories|\breel|\bshort|\bwatch|\bimpression|بینین|مشاهد|ستوري|ستۆری|ريلز|ڕیلز|ڕیڵز/.test(f))return'view';
-  if(/\bcomment|\breply|\breplies|تعليق|كومنت|کۆمێنت/.test(f))return'comment';
-  return'other';
+  return detectTypeFromStr(c)||detectTypeFromStr(n)||'other';
 }
 
 function getUnifiedCatLabel(plat,tp,l){
@@ -734,7 +754,7 @@ function mapServices(rawList){
 }
 
 try{
-  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v2')||'null');
+  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v3')||'null');
   if(Array.isArray(cachedSvcs)&&cachedSvcs.length)allServices=mapServices(cachedSvcs);
 }catch(e){}
 
@@ -745,7 +765,7 @@ async function fetchServices(){
     try{data=JSON.parse(txt);}catch(e){if(!allServices.length){setOpt(cEl,'API Error');setOpt(sEl,'API Error');}return;}
     if(!data||!data.success||!Array.isArray(data.services)){if(!allServices.length){const e=(data&&data.error)||'Failed';setOpt(cEl,e);setOpt(sEl,e);}return;}
     if(data.iqdRate){iqdRate=Number(data.iqdRate)||1700;updateWalletUI(userBalUsd);}
-    try{localStorage.setItem('m7_svcs_dfp_v2',JSON.stringify(data.services));}catch(e){}
+    try{localStorage.setItem('m7_svcs_dfp_v3',JSON.stringify(data.services));}catch(e){}
     allServices=mapServices(data.services);
     if(document.activeElement!==cEl&&document.activeElement!==sEl)renderCats();
   }catch(e){if(!allServices.length){setOpt(cEl,'Error: '+e.message);setOpt(sEl,'Error');}}
