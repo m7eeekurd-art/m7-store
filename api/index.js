@@ -54,11 +54,12 @@ async function connectDB() {
 }
 
 function getApiKey() {
-  return (process.env.DRIPFEED_API_KEY || process.env.SMM_API_KEY || process.env.KD1S_API_KEY || '').trim();
+  return (process.env.PEAKERR_API_KEY || process.env.SMM_API_KEY || process.env.DRIPFEED_API_KEY || process.env.KD1S_API_KEY || '').trim();
 }
 
 async function smmPost(params) {
-  const res = await fetch('https://dripfeedpanel.com/api/v2', {
+  const apiUrl = (process.env.SMM_API_URL || 'https://peakerr.com/api/v2').trim();
+  const res = await fetch(apiUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(params).toString()
@@ -125,7 +126,7 @@ async function sendAlert(db, text) {
   } catch (_) {}
 }
 
-// پشکنینا داواکارییان د DripFeedPanel دا و زڤڕاندنا پارەی ب شێوەیێ ئۆتۆماتیکی
+// پشکنینا داواکارییان د Peakerr دا و زڤڕاندنا پارەی ب شێوەیێ ئۆتۆماتیکی
 async function syncUserOrders(db, tid) {
   const orders = await db.Order.find({ telegramId: tid }).sort({ createdAt: -1 }).limit(20);
   const apiKey = getApiKey();
@@ -238,7 +239,7 @@ module.exports = async (req, res) => {
 
     if (path === '/api/services') {
       const apiKey = getApiKey();
-      if (!apiKey) return res.status(200).json({ success: false, error: 'DRIPFEED_API_KEY missing' });
+      if (!apiKey) return res.status(200).json({ success: false, error: 'PEAKERR_API_KEY missing' });
 
       let profit = 0.40;
       let iqdRate = 1700;
