@@ -87,7 +87,7 @@ const PHRASES=[
   ["يعمل علي تحديث جديد","Working After New Update","يعمل على التحديث الجديد","پشتی ئەپدەیتا نوو کار دکەن"],
   ["تعمل بعد التحديث","Working After Update","تعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["يعمل بعد التحديث","Working After Update","يعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
-  ["تعمل بعد تحديث","Working After Update","تعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
+  ["تعمل بعد تحديث","Working After Update","تعمل بعد تحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["يعمل بعد تحديث","Working After Update","يعمل بعد تحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["تعمل دائما","Always Working","تعمل دائماً","هەردەم کار دکەت"],
   ["يعمل دائما","Always Working","يعمل دائماً","هەردەم کار دکەت"],
@@ -626,7 +626,18 @@ function renderPills(){
   const t=T[lang],box=document.getElementById('typesContainer');if(!box)return;box.innerHTML='';
   [{id:'all',n:t.tAll},{id:'follower',n:t.tFol},{id:'like',n:t.tLik},{id:'view',n:t.tViw},{id:'comment',n:t.tCom}].forEach(x=>{
     const d=document.createElement('div');d.className='type-pill'+(curType===x.id?' selected':'');d.textContent=x.n;
-    d.onclick=()=>{curType=x.id;renderPills();renderCats();};box.appendChild(d);
+    d.onclick=()=>{
+      curType=x.id;
+      renderPills();
+      const cEl=document.getElementById('categorySelect');
+      if(cEl&&x.id!=='all'&&Array.from(cEl.options).some(o=>o.value===x.id)){
+        cEl.value=x.id;
+        renderSvcs();
+      }else{
+        renderCats();
+      }
+    };
+    box.appendChild(d);
   });
 }
 
@@ -640,19 +651,25 @@ function switchTab(t){
   if(t==='history'){document.getElementById('btnHistory').classList.add('active');loadHistory();}
 }
 
-function selectPlatform(p,el){curPlat=p;curType='all';document.querySelectorAll('.platform-card').forEach(c=>c.classList.remove('selected'));el.classList.add('selected');renderPills();renderCats();}
+function selectPlatform(p,el){
+  curPlat=p;
+  curType='all';
+  document.querySelectorAll('.platform-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  renderPills();
+  renderCats();
+}
 
-// جوداکرنا ١٠٠٪ یا هەر ئەپلیکەیشنەکێ بێ تێکەلبوون
 function matchPlatStr(str){
   const f=String(str||'').toLowerCase();
-  if(/\binstagram\b|\big\b|انستقرام|انستغرام|إنستغرام|انستجرام|ئینستاگرام/.test(f))return'Instagram';
-  if(/\btiktok\b|\btik\s*tok\b|\btt\b|تيك\s*توك|تيكتوك|تیک\s*تۆک/.test(f))return'TikTok';
-  if(/\btelegram\b|\btg\b|تيليجرام|تليجرام|تلجرام|تێلیگرام/.test(f))return'Telegram';
+  if(/\binstagram\b|\big\b|انستقرام|انستغرام|إنستغرام|انستجرام|ئینستاگرام|انستا|ئینستا/.test(f))return'Instagram';
+  if(/\btiktok\b|\btik\s*tok\b|\btt\b|تيك\s*توك|تيكتوك|تیک\s*تۆک|تیکتۆک/.test(f))return'TikTok';
+  if(/\btelegram\b|\btg\b|تيليجرام|تليجرام|تلجرام|تێلیگرام|تیلیگرام/.test(f))return'Telegram';
   if(/\byoutube\b|\byt\b|يوتيوب|یوتیوب/.test(f))return'YouTube';
-  if(/\bfacebook\b|\bfb\b|فيسبوك|فيس\s*بوك|فەیسبووک/.test(f))return'Facebook';
+  if(/\bfacebook\b|\bfb\b|فيسبوك|فيس\s*بوك|فەیسبووک|فەیسبوک/.test(f))return'Facebook';
   if(/\bsnapchat\b|\bsnap\b|\bsc\b|سناب\s*شات|سنابشات|سناب|سناپ/.test(f))return'Snapchat';
-  if(/\btwitter\b|\btweet\b|تويتر|تویتەر|twitter\s*\/\s*x|\bx\s*\(|\(\s*x\s*\)|\bx\s+(?:followers|likes|views|repost|retweet|comments)/.test(f))return'Twitter';
-  if(/\bwhatsapp\b|\bwa\b|واتساب|واتس\s*اب|واتساپ/.test(f))return'WhatsApp';
+  if(/\btwitter\b|\btweet\b|تويتر|تویتەر|twitter\s*\/\s*x|\bx\s*\(|\(\s*x\s*\)|\bx\s+(?:followers|likes|views|repost|retweet|comments|impressions|subscribers|space)/.test(f))return'Twitter';
+  if(/\bwhatsapp\b|\bwa\b|واتساب|واتس\s*اب|واتساپ|واتسئەپ/.test(f))return'WhatsApp';
   return'';
 }
 
@@ -662,6 +679,7 @@ function detPlat(c,n){
 
 function detType(c,n){
   const f=(c+' '+n).toLowerCase();
+  if(/comment\s*likes?|لايك(?:ات)?\s*تعليق|اعجاب(?:ات)?\s*تعليق/.test(f))return'like';
   if(/\bfollower|\bsubscriber|\bmember|فۆڵۆو|متابع|مشترك|أعضاء|اعضاء|ئەندام/.test(f))return'follower';
   if(/\blike|\breaction|لايك|لایک|اعجاب|إعجاب|تفاعل/.test(f))return'like';
   if(/\bview|\bstory|\bstories|\breel|\bshort|\bwatch|\bimpression|بینین|مشاهد|ستوري|ستۆری|ريلز|ڕیلز|ڕیڵز/.test(f))return'view';
@@ -669,13 +687,30 @@ function detType(c,n){
   return'other';
 }
 
-function getCatRank(catStr){
-  const tp=detType(catStr,'');
-  if(tp==='follower')return 1;
-  if(tp==='like')return 2;
-  if(tp==='view')return 3;
-  if(tp==='comment')return 4;
-  return 5;
+function getUnifiedCatLabel(plat,tp,l){
+  const t=T[l];
+  const pMap={Instagram:t.pIg,TikTok:t.pTt,Telegram:t.pTg,YouTube:t.pYt,Facebook:t.pFb,Snapchat:t.pSc,Twitter:t.pTw,WhatsApp:t.pWa,All:t.pAl};
+  const pName=pMap[plat]||t.pAl;
+
+  if(tp==='follower'){
+    if(plat==='Telegram'){
+      return l==='ku_b'?`${pName} • ئەندام و سەبسکرایب (هەمی جۆر)`:(l==='ar'?`${pName} • أعضاء ومشتركين (جميع الأنواع)`:`${pName} • Members & Subscribers (All Types)`);
+    }
+    if(plat==='YouTube'){
+      return l==='ku_b'?`${pName} • سەبسکرایب و فۆڵۆوەرز (هەمی جۆر)`:(l==='ar'?`${pName} • مشتركين ومتابعين (جميع الأنواع)`:`${pName} • Subscribers & Followers (All Types)`);
+    }
+    return l==='ku_b'?`${pName} • فۆڵۆوەرز (هەمی جۆر)`:(l==='ar'?`${pName} • متابعين (جميع الأنواع)`:`${pName} • Followers (All Types)`);
+  }
+  if(tp==='like'){
+    return l==='ku_b'?`${pName} • لایک (هەمی جۆر)`:(l==='ar'?`${pName} • لايكات (جميع الأنواع)`:`${pName} • Likes (All Types)`);
+  }
+  if(tp==='view'){
+    return l==='ku_b'?`${pName} • بینین، ڕیلز و ستۆری (هەمی جۆر)`:(l==='ar'?`${pName} • مشاهدات، ريلز وستوري (جميع الأنواع)`:`${pName} • Views, Reels & Stories (All Types)`);
+  }
+  if(tp==='comment'){
+    return l==='ku_b'?`${pName} • کۆمێنت (هەمی جۆر)`:(l==='ar'?`${pName} • تعليقات (جميع الأنواع)`:`${pName} • Comments (All Types)`);
+  }
+  return l==='ku_b'?`${pName} • خزمەتگوزاریێن دی`:(l==='ar'?`${pName} • خدمات أخرى`:`${pName} • Other Services`);
 }
 
 function setOpt(el,txt){if(!el)return;el.innerHTML='';const o=document.createElement('option');o.value='';o.textContent=txt;el.appendChild(o);}
@@ -716,43 +751,52 @@ async function fetchServices(){
   }catch(e){if(!allServices.length){setOpt(cEl,'Error: '+e.message);setOpt(sEl,'Error');}}
 }
 
-function getFiltered(){
+function getPlatformServices(){
   const q=document.getElementById('serviceSearch').value.trim().toLowerCase();
-  return allServices.filter(s=>(curPlat==='All'||s.plat===curPlat)&&(curType==='all'||s.tp===curType)&&(!q||String(s.service||s.id).includes(q)||s.cleanName.toLowerCase().includes(q)||s.cleanCat.toLowerCase().includes(q)||(s.trName[lang]||'').toLowerCase().includes(q)||(s.trCat[lang]||'').toLowerCase().includes(q)));
+  return allServices.filter(s=>(curPlat==='All'||s.plat===curPlat)&&(!q||String(s.service||s.id).includes(q)||s.cleanName.toLowerCase().includes(q)||s.cleanCat.toLowerCase().includes(q)||(s.trName[lang]||'').toLowerCase().includes(q)||(s.trCat[lang]||'').toLowerCase().includes(q)));
 }
 
 function renderCats(){
-  const cEl=document.getElementById('categorySelect'),prev=cEl.value,filtered=getFiltered();
-  const catMap=new Map();
-  filtered.forEach(s=>{if(!catMap.has(s.cleanCat))catMap.set(s.cleanCat,s.trCat[lang]||s.cleanCat);});
-
-  // تەرتیبکرنا بەشان: فۆڵۆوەرز -> لایک -> بینین -> کۆمێنت
-  const sortedCats=Array.from(catMap.entries()).sort((a,b)=>{
-    const ra=getCatRank(a[0]),rb=getCatRank(b[0]);
-    if(ra!==rb)return ra-rb;
-    return a[1].localeCompare(b[1]);
-  });
+  const cEl=document.getElementById('categorySelect'),prev=cEl.value,platSvcs=getPlatformServices();
+  const typeOrder=['follower','like','view','comment','other'];
+  const availableTypes=typeOrder.filter(tp=>platSvcs.some(s=>s.tp===tp));
 
   const frag=document.createDocumentFragment();
-  if(!sortedCats.length){const o=document.createElement('option');o.value='';o.textContent='---';frag.appendChild(o);}
-  else{sortedCats.forEach(([val,label])=>{const o=document.createElement('option');o.value=val;o.textContent=label;frag.appendChild(o);});}
+  if(!availableTypes.length){
+    const o=document.createElement('option');o.value='';o.textContent='---';frag.appendChild(o);
+  }else{
+    availableTypes.forEach(tp=>{
+      const o=document.createElement('option');
+      o.value=tp;
+      o.textContent=getUnifiedCatLabel(curPlat,tp,lang);
+      frag.appendChild(o);
+    });
+  }
   cEl.innerHTML='';cEl.appendChild(frag);
-  if(catMap.has(prev))cEl.value=prev;
+
+  if(curType!=='all'&&availableTypes.includes(curType)){
+    cEl.value=curType;
+  }else if(availableTypes.includes(prev)){
+    cEl.value=prev;
+  }
   renderSvcs();
 }
 
 function renderSvcs(){
-  const sEl=document.getElementById('serviceSelect'),prev=sEl.value,cat=document.getElementById('categorySelect').value,list=getFiltered().filter(s=>!cat||s.cleanCat===cat);
-  // ڕێزبەندیا باشترین و زەمانترین خزمەتگوزاریان ل دەستپێکێ و پاشان ژ ئەرزانترین بۆ گرانترین ب دۆلاری
-  list.sort((a,b)=>(a.priority-b.priority)||((a.rateUsd||0)-(b.rateUsd||0)));
+  const sEl=document.getElementById('serviceSelect'),prev=sEl.value,selTp=document.getElementById('categorySelect').value;
+  const list=getPlatformServices().filter(s=>!selTp||s.tp===selTp);
+
+  // ڕێزبەندیا هەمی خزمەتگوزاریێن بەشی پێکڤە ژ ئەرزانترین بۆ گرانترین ب دۆلاری ($)
+  list.sort((a,b)=>((a.rateUsd||0)-(b.rateUsd||0))||(Number(a.service||a.id)-Number(b.service||b.id)));
+
   const frag=document.createDocumentFragment();
-  if(!list.length){const o=document.createElement('option');o.value='';o.textContent='---';frag.appendChild(o);}
-  else{
+  if(!list.length){
+    const o=document.createElement('option');o.value='';o.textContent='---';frag.appendChild(o);
+  }else{
     list.forEach(s=>{
       const o=document.createElement('option');
       o.value=s.service||s.id;
-      const badge=s.priority===1?'⭐ ':'';
-      o.textContent='\u200EM7-'+(s.service||s.id)+'\u200E • '+badge+(s.trName[lang]||s.cleanName)+' • \u200E'+fmtUsd(s.rateUsd)+'\u200E';
+      o.textContent='\u200EM7-'+(s.service||s.id)+'\u200E • '+(s.trName[lang]||s.cleanName)+' • \u200E'+fmtUsd(s.rateUsd)+'\u200E';
       frag.appendChild(o);
     });
   }
