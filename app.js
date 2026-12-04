@@ -680,15 +680,12 @@ function detPlat(c,n){
 function detectTypeFromStr(raw){
   const s=String(raw||'').toLowerCase();
   if(!s)return'';
-  // پشکنینا خزمەتگوزاریێن لێکدای دا تێکەل نەبن
   if(/\b(?:comment|comments|reel|reels|story|stories|video|videos|post|posts|photo|photos|short|shorts|live)\s*(?:likes?|reactions?)\b|لايك(?:ات)?\s*(?:تعليق|ستوري|ريلز|فيديو|منشور)|اعجاب(?:ات)?\s*(?:تعليق|ستوري|ريلز|فيديو|منشور)/.test(s))return'like';
   if(/\b(?:reel|reels|story|stories|video|videos|post|posts|photo|photos|short|shorts|live|stream)\s*(?:views?|impressions?|watch)\b|مشاهد(?:ات|ة)?\s*(?:ستوري|ريلز|فيديو|بث|منشور)/.test(s))return'view';
   if(/\b(?:reel|reels|story|stories|video|videos|post|posts|photo|photos|short|shorts|live)\s*(?:comments?|replies)\b|تعليق(?:ات)?\s*(?:ريلز|فيديو|منشور)|كومنت(?:ات)?\s*(?:ريلز|فيديو|منشور)/.test(s))return'comment';
 
-  // لادانا تێبینیێن ناڤ کڤانان [Real Members] یان (From Followers)
   const core=s.replace(/\[[^\]]*\]|\([^)]*\)/g,' ');
 
-  // دیتنا ئێکەم پەیڤا سەرەکی د ناڤ ناڤنیشانی دا
   const checks=[
     ['follower',/\bfollowers?\b|\bsubscribers?\b|\bmembers?\b|فۆڵۆو\S*|متابع\S*|مشترك\S*|أعضاء|اعضاء|عضو|ئەندام\S*/],
     ['like',/\blikes?\b|\breactions?\b|لايك\S*|لایک\S*|اعجاب\S*|إعجاب\S*|تفاعل\S*/],
@@ -703,8 +700,9 @@ function detectTypeFromStr(raw){
   return bestTp;
 }
 
+// پشکنینا ناڤێ خزمەتگوزاریێ بخۆ بەری ناڤێ بەشێ سەرەکی
 function detType(c,n){
-  return detectTypeFromStr(c)||detectTypeFromStr(n)||'other';
+  return detectTypeFromStr(n)||detectTypeFromStr(c)||'other';
 }
 
 function getUnifiedCatLabel(plat,tp,l){
@@ -754,7 +752,7 @@ function mapServices(rawList){
 }
 
 try{
-  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v3')||'null');
+  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v4')||'null');
   if(Array.isArray(cachedSvcs)&&cachedSvcs.length)allServices=mapServices(cachedSvcs);
 }catch(e){}
 
@@ -765,7 +763,7 @@ async function fetchServices(){
     try{data=JSON.parse(txt);}catch(e){if(!allServices.length){setOpt(cEl,'API Error');setOpt(sEl,'API Error');}return;}
     if(!data||!data.success||!Array.isArray(data.services)){if(!allServices.length){const e=(data&&data.error)||'Failed';setOpt(cEl,e);setOpt(sEl,e);}return;}
     if(data.iqdRate){iqdRate=Number(data.iqdRate)||1700;updateWalletUI(userBalUsd);}
-    try{localStorage.setItem('m7_svcs_dfp_v3',JSON.stringify(data.services));}catch(e){}
+    try{localStorage.setItem('m7_svcs_dfp_v4',JSON.stringify(data.services));}catch(e){}
     allServices=mapServices(data.services);
     if(document.activeElement!==cEl&&document.activeElement!==sEl)renderCats();
   }catch(e){if(!allServices.length){setOpt(cEl,'Error: '+e.message);setOpt(sEl,'Error');}}
@@ -806,7 +804,6 @@ function renderSvcs(){
   const sEl=document.getElementById('serviceSelect'),prev=sEl.value,selTp=document.getElementById('categorySelect').value;
   const list=getPlatformServices().filter(s=>!selTp||s.tp===selTp);
 
-  // ڕێزبەندیا هەمی خزمەتگوزاریێن بەشی پێکڤە ژ ئەرزانترین بۆ گرانترین ب دۆلاری ($)
   list.sort((a,b)=>((a.rateUsd||0)-(b.rateUsd||0))||(Number(a.service||a.id)-Number(b.service||b.id)));
 
   const frag=document.createDocumentFragment();
