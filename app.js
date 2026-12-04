@@ -1,4 +1,4 @@
-let allServices=[],curPlat='Instagram',curType='all',curSvc=null,userBal=0,creds={username:'',password:''};
+let allServices=[],curPlat='Instagram',curType='all',curSvc=null,userBalUsd=0,iqdRate=1700,creds={username:'',password:''};
 let lang='ar';
 try{
   const saved=localStorage.getItem('m7_lang');
@@ -24,12 +24,29 @@ setTxt('userNameDisplay',firstName);
 
 window.onclick=function(e){if(!e.target.closest('.lang-wrap')){const m=document.getElementById('langMenu');if(m)m.classList.remove('show');}};
 function copyText(t,btn){if(!t)return;if(navigator.clipboard)navigator.clipboard.writeText(t.trim()).catch(()=>{});if(btn){const o=btn.innerText;btn.innerText='✅';setTimeout(()=>btn.innerText=o,1400);}}
-function fmtBal(n){const v=parseFloat(n)||0;if(v===0)return'$0.00';const s=v.toFixed(4).replace(/0+$/,'').replace(/\.$/,'');const p=s.split('.');return!p[1]?'$'+p[0]+'.00':(p[1].length===1?'$'+s+'0':'$'+s);}
+
+function fmtIqd(n){
+  const v=Math.max(0,Math.round(parseFloat(n)||0));
+  return v.toLocaleString('en-US')+' IQD';
+}
+function fmtUsdt(usd){
+  const v=Math.max(0,parseFloat(usd)||0);
+  return v.toFixed(2)+' USDT';
+}
+function updateWalletUI(usdVal){
+  userBalUsd=Math.max(0,parseFloat(usdVal)||0);
+  const iqdVal=Math.round(userBalUsd*iqdRate);
+  setTxt('userBalanceIqd',fmtIqd(iqdVal));
+  setTxt('userBalanceUsdt',fmtUsdt(userBalUsd));
+  const rateFmt=Math.round(iqdRate).toLocaleString('en-US');
+  setTxt('ratePillUsdt','= '+rateFmt+' IQD');
+  setTxt('ratePillIqdLabel',rateFmt+' IQD (QiCard / FIB)');
+}
 
 const T={
-  ar:{lang:"العربية",dir:"rtl",bal:"رصيدك",ord:"طلب جديد ⚡",ref:"شحن رصيد 💳",his:"سجلاتي 🕒",selP:"اختر المنصة:",selT:"اختر نوع الخدمة:",srch:"🔍 ابحث باسم الخدمة أو الرقم...",cat:"القسم:",loadCat:"جاري التحميل...",loadSvc:"جاري التحميل...",oTit:"إنشاء طلب جديد",oSub:"اختر الخدمة واكتب الرابط الخاص بك",svc:"الخدمة:",lnk:"الرابط:",lnkPh:"ضع الرابط هنا \u200Ehttps://...\u200E",qty:"الكمية:",st:"البدء",stV:"فوري (0 - 15 د)",delLbl:"سرعة الوصول / التأخير:",delFast:"سريع • بدون تأخير",delMed:"متوسط • 1 - 6 ساعات",delSlow:"يتأخر قليلاً • جودة حقيقية / تدريجي",wr:"الضمان",yes:"متوفر",noW:"بدون ضمان",mm:"الحد الأدنى / الأقصى",tot:"الإجمالي",sub:"تأكيد الطلب ⚡",rTit:"شحن رصيد الحساب 💳",rSub:"اختر طريقة الدفع المناسبة لشحن رصيدك",rateTit:"💡 أسعار الشحن المعتمدة:",chatSup:"💬 مراسلة الدعم",manHint:"اضغط أدناه لمراسلة الدعم برسالة جاهزة لطلب رقم التحويل، وبعد التحويل أرسل صورة الإيصال ليتم شحن رصيدك يدوياً:",manBtn:"💬 طلب الرقم عبر تيليجرام (@M7support)",cpy:"📋 نسخ",pay:"طريقة الدفع:",rAmt:"مبلغ الشحن ($):",note:"رمز العملية (TXID):",notePh:"الصق رمز التحويل (TXID) للتحقق التلقائي...",rBtn:"إرسال طلب الشحن 🚀",hEmp:"سجل الطلبات فارغ",hSub:"الطلبات التي تقوم بتثبيتها ستظهر هنا",tAll:"الكل",tFol:"متابعين",tLik:"لايكات",tViw:"مشاهدات",tCom:"تعليقات",pIg:"إنستغرام",pTt:"تيك توك",pTg:"تيليجرام",pYt:"يوتيوب",pFb:"فيسبوك",pSc:"سناب شات",pTw:"تويتر / X",pWa:"واتساب",pAl:"الكل / عام",errFill:"يرجى إدخال الرابط واختيار الخدمة!",okPend:"⏳ بانتظار الموافقة",okOrd:"✅ تم تنفيذ الطلب #",errFail:"فشل تنفيذ الطلب",errConn:"خطأ في الاتصال",okRef:"✅ تم الإرسال بنجاح!",errRef:"❌ رمز العملية غير صحيح أو مستخدم مسبقاً",stProg:"قيد التنفيذ",stPend:"بانتظار الموافقة",stDone:"مكتمل",stRef:"مسترجع ↩️"},
-  en:{lang:"English",dir:"ltr",bal:"Balance",ord:"New Order ⚡",ref:"Top Up 💳",his:"History 🕒",selP:"Select Platform:",selT:"Service Type:",srch:"🔍 Search service name or ID...",cat:"Category:",loadCat:"Loading...",loadSvc:"Loading...",oTit:"Create New Order",oSub:"Select a service and enter your link",svc:"Service:",lnk:"Link:",lnkPh:"Paste link here https://...",qty:"Quantity:",st:"Start",stV:"Instant (0 - 15m)",delLbl:"Delivery / Delay:",delFast:"Fast • No Delay",delMed:"Moderate • 1 - 6 Hours",delSlow:"Slight Delay • Real / Gradual",wr:"Guarantee",yes:"Available",noW:"No Refill",mm:"Min / Max",tot:"Total",sub:"Submit Order ⚡",rTit:"Top Up Balance 💳",rSub:"Choose your preferred payment method to top up",rateTit:"💡 Official Top-Up Rates:",chatSup:"💬 Message Support",manHint:"Tap below to message support with a ready request for the transfer number, then send your receipt for manual top-up:",manBtn:"💬 Request Number via Telegram (@M7support)",cpy:"📋 Copy",pay:"Payment Method:",rAmt:"Amount ($):",note:"Transaction Hash (TXID):",notePh:"Paste transaction hash (TXID) for auto credit...",rBtn:"Send Top-Up Request 🚀",hEmp:"Order history is empty",hSub:"Your submitted orders will appear here",tAll:"All",tFol:"Followers",tLik:"Likes",tViw:"Views",tCom:"Comments",pIg:"Instagram",pTt:"TikTok",pTg:"Telegram",pYt:"YouTube",pFb:"Facebook",pSc:"Snapchat",pTw:"Twitter / X",pWa:"WhatsApp",pAl:"All / General",errFill:"Please enter link and select a service!",okPend:"⏳ Pending Approval",okOrd:"✅ Order #",errFail:"Order Failed",errConn:"Connection Error",okRef:"✅ Request Sent!",errRef:"❌ Invalid or already used TXID",stProg:"In Progress",stPend:"Pending Approval",stDone:"Completed",stRef:"Refunded ↩️"},
-  ku_b:{lang:"کوردی (بادینی)",dir:"rtl",bal:"باڵانسێ تە",ord:"داواکارییا نوو ⚡",ref:"پڕکرنا باڵانسی 💳",his:"تۆمارێن من 🕒",selP:"پلاتفۆرمی هەلبژێرە:",selT:"جۆرێ خزمەتگوزاریێ:",srch:"🔍 ل ناڤ یان ژمارا خزمەتگوزاریێ بگەڕێ...",cat:"بەش:",loadCat:"بارکرن...",loadSvc:"بارکرن...",oTit:"داواکارییەکا نوو چێکە",oSub:"خزمەتگوزاریێ هەلبژێرە و لینکی بنڤیسە",svc:"خزمەتگوزاری:",lnk:"لینک:",lnkPh:"لینکی ل ڤێرێ دانێ \u200Ehttps://...\u200E",qty:"چەنداتی:",st:"دەستپێکرن",stV:"ئێکسەر (0 - 15 خولەک)",delLbl:"گەهشتن و تەخیربوون:",delFast:"بلەز • بێ تەخیربوون",delMed:"ناڤنجی • د 1 - 6 دەمژمێران دا",delSlow:"تەخیر دبیت • کوالێتی ڕاستەقینە / هێدی",wr:"گەرەنتی",yes:"هەیە",noW:"بێ گەرەنتی",mm:"کێمترین / زۆرترین",tot:"کۆمێ گشتی",sub:"پشتڕاستکرنا داواکاریێ ⚡",rTit:"پڕکرنا باڵانسێ هەژمارێ 💳",rSub:"ڕێکا پارەدانێ یا گونجای هەلبژێرە بۆ پڕکرنا باڵانسی",rateTit:"💡 نرخێن فەرمی یێن شەحنکرنێ:",chatSup:"💬 نامە بۆ دەعمی",manHint:"ل خوارێ کلیک بکە دا ب ڕیسالەکا حازر ژمارا حەوالێ ژ دەعمی بخوازی، و پشتی فرێکرنێ وێنێ پسوولێ بنێرە دا باڵانسێ تە بهێتە شەحنکرن:",manBtn:"💬 داخوازکرنا ژمارێ د تێلیگرامی دا (@M7support)",cpy:"📋 کۆپی",pay:"ڕێکا پارەدانێ:",rAmt:"بڕێ پڕکرنێ ($):",note:"کۆدێ پرۆسێ (TXID):",notePh:"کۆدێ حەوالێ (TXID) ل ڤێرێ دانێ بۆ شەحنکرنا ئۆتۆماتیکی...",rBtn:"هنارتنا داواکارییا پڕکرنێ 🚀",hEmp:"تۆمارا داواکارییان یا ڤالایە",hSub:"داواکاریێن تە ل ڤێرێ دێ دیار بن",tAll:"هەمی",tFol:"فۆڵۆوەرز",tLik:"لایک",tViw:"بینین",tCom:"کۆمێنت",pIg:"ئینستاگرام",pTt:"تیک تۆک",pTg:"تێلیگرام",pYt:"یوتیوب",pFb:"فەیسبووک",pSc:"سناب چات",pTw:"تویتەر / X",pWa:"واتساب",pAl:"هەمی / گشتی",errFill:"هیڤیدارین لینکی بنڤیسە و خزمەتگوزاریێ هەلبژێرە!",okPend:"⏳ ل هیڤییا ڕەزامەندیێ یە",okOrd:"✅ داواکاری هاتە هنارتن #",errFail:"داواکاری سەرنەکەفت",errConn:"خەلەتی د پەیوەندیێ دا",okRef:"✅ داواکاری هاتە هنارتن!",errRef:"❌ کۆدێ TXID خەلەتە یان بەری نوکە هاتییە بکارئینان",stProg:"د قۆناغا جێبەجێکرنێ دایە",stPend:"ل هیڤییا ڕەزامەندیێ یە",stDone:"ب دووماهیک هات",stRef:"پارە زڤڕی ↩️"}
+  ar:{lang:"العربية",dir:"rtl",bal:"محفظتك",ord:"طلب جديد ⚡",ref:"شحن رصيد 💳",his:"سجلاتي 🕒",selP:"اختر المنصة:",selT:"اختر نوع الخدمة:",srch:"🔍 ابحث باسم الخدمة أو الرقم...",cat:"القسم:",loadCat:"جاري التحميل...",loadSvc:"جاري التحميل...",oTit:"إنشاء طلب جديد",oSub:"اختر الخدمة واكتب الرابط الخاص بك",svc:"الخدمة:",lnk:"الرابط:",lnkPh:"ضع الرابط هنا \u200Ehttps://...\u200E",qty:"الكمية:",st:"البدء",stV:"فوري (0 - 15 د)",delLbl:"سرعة الوصول / التأخير:",delFast:"سريع • بدون تأخير",delMed:"متوسط • 1 - 6 ساعات",delSlow:"يتأخر قليلاً • جودة حقيقية / تدريجي",wr:"الضمان",yes:"متوفر",noW:"بدون ضمان",mm:"الحد الأدنى / الأقصى",tot:"الإجمالي",sub:"تأكيد الطلب ⚡",rTit:"شحن رصيد الحساب 💳",rSub:"اختر طريقة الدفع المناسبة لشحن رصيدك",rateTit:"💡 أسعار الشحن المعتمدة:",chatSup:"💬 مراسلة الدعم",manHint:"اضغط أدناه لمراسلة الدعم برسالة جاهزة لطلب رقم التحويل، وبعد التحويل أرسل صورة الإيصال ليتم شحن رصيدك يدوياً:",manBtn:"💬 طلب الرقم عبر تيليجرام (@M7support)",cpy:"📋 نسخ",pay:"طريقة الدفع:",rAmt:"مبلغ الشحن (USDT):",note:"رمز العملية (TXID):",notePh:"الصق رمز التحويل (TXID) للتحقق التلقائي...",rBtn:"إرسال طلب الشحن 🚀",hEmp:"سجل الطلبات فارغ",hSub:"الطلبات التي تقوم بتثبيتها ستظهر هنا",tAll:"الكل",tFol:"متابعين",tLik:"لايكات",tViw:"مشاهدات",tCom:"تعليقات",pIg:"إنستغرام",pTt:"تيك توك",pTg:"تيليجرام",pYt:"يوتيوب",pFb:"فيسبوك",pSc:"سناب شات",pTw:"تويتر / X",pWa:"واتساب",pAl:"الكل / عام",errFill:"يرجى إدخال الرابط واختيار الخدمة!",okPend:"⏳ بانتظار الموافقة",okOrd:"✅ تم تنفيذ الطلب #",errFail:"فشل تنفيذ الطلب",errConn:"خطأ في الاتصال",okRef:"✅ تم الشحن بنجاح!",errRef:"❌ رمز العملية غير صحيح أو مستخدم مسبقاً",stProg:"قيد التنفيذ",stPend:"بانتظار الموافقة",stDone:"مكتمل",stRef:"مسترجع ↩️"},
+  en:{lang:"English",dir:"ltr",bal:"Wallet",ord:"New Order ⚡",ref:"Top Up 💳",his:"History 🕒",selP:"Select Platform:",selT:"Service Type:",srch:"🔍 Search service name or ID...",cat:"Category:",loadCat:"Loading...",loadSvc:"Loading...",oTit:"Create New Order",oSub:"Select a service and enter your link",svc:"Service:",lnk:"Link:",lnkPh:"Paste link here https://...",qty:"Quantity:",st:"Start",stV:"Instant (0 - 15m)",delLbl:"Delivery / Delay:",delFast:"Fast • No Delay",delMed:"Moderate • 1 - 6 Hours",delSlow:"Slight Delay • Real / Gradual",wr:"Guarantee",yes:"Available",noW:"No Refill",mm:"Min / Max",tot:"Total",sub:"Submit Order ⚡",rTit:"Top Up Balance 💳",rSub:"Choose your preferred payment method to top up",rateTit:"💡 Official Top-Up Rates:",chatSup:"💬 Message Support",manHint:"Tap below to message support with a ready request for the transfer number, then send your receipt for manual top-up:",manBtn:"💬 Request Number via Telegram (@M7support)",cpy:"📋 Copy",pay:"Payment Method:",rAmt:"Amount (USDT):",note:"Transaction Hash (TXID):",notePh:"Paste transaction hash (TXID) for auto credit...",rBtn:"Send Top-Up Request 🚀",hEmp:"Order history is empty",hSub:"Your submitted orders will appear here",tAll:"All",tFol:"Followers",tLik:"Likes",tViw:"Views",tCom:"Comments",pIg:"Instagram",pTt:"TikTok",pTg:"Telegram",pYt:"YouTube",pFb:"Facebook",pSc:"Snapchat",pTw:"Twitter / X",pWa:"WhatsApp",pAl:"All / General",errFill:"Please enter link and select a service!",okPend:"⏳ Pending Approval",okOrd:"✅ Order #",errFail:"Order Failed",errConn:"Connection Error",okRef:"✅ Top-Up Credited!",errRef:"❌ Invalid or already used TXID",stProg:"In Progress",stPend:"Pending Approval",stDone:"Completed",stRef:"Refunded ↩️"},
+  ku_b:{lang:"کوردی (بادینی)",dir:"rtl",bal:"چزدانا تە",ord:"داواکارییا نوو ⚡",ref:"پڕکرنا باڵانسی 💳",his:"تۆمارێن من 🕒",selP:"پلاتفۆرمی هەلبژێرە:",selT:"جۆرێ خزمەتگوزاریێ:",srch:"🔍 ل ناڤ یان ژمارا خزمەتگوزاریێ بگەڕێ...",cat:"بەش:",loadCat:"بارکرن...",loadSvc:"بارکرن...",oTit:"داواکارییەکا نوو چێکە",oSub:"خزمەتگوزاریێ هەلبژێرە و لینکی بنڤیسە",svc:"خزمەتگوزاری:",lnk:"لینک:",lnkPh:"لینکی ل ڤێرێ دانێ \u200Ehttps://...\u200E",qty:"چەنداتی:",st:"دەستپێکرن",stV:"ئێکسەر (0 - 15 خولەک)",delLbl:"گەهشتن و تەخیربوون:",delFast:"بلەز • بێ تەخیربوون",delMed:"ناڤنجی • د 1 - 6 دەمژمێران دا",delSlow:"تەخیر دبیت • کوالێتی ڕاستەقینە / هێدی",wr:"گەرەنتی",yes:"هەیە",noW:"بێ گەرەنتی",mm:"کێمترین / زۆرترین",tot:"کۆمێ گشتی",sub:"پشتڕاستکرنا داواکاریێ ⚡",rTit:"پڕکرنا باڵانسێ چزدانێ 💳",rSub:"ڕێکا پارەدانێ یا گونجای هەلبژێرە بۆ پڕکرنا چزدانێ",rateTit:"💡 نرخێن فەرمی یێن شەحنکرنێ:",chatSup:"💬 نامە بۆ دەعمی",manHint:"ل خوارێ کلیک بکە دا ب ڕیسالەکا حازر ژمارا حەوالێ ژ دەعمی بخوازی، و پشتی فرێکرنێ وێنێ پسوولێ بنێرە دا باڵانسێ تە بهێتە شەحنکرن:",manBtn:"💬 داخوازکرنا ژمارێ د تێلیگرامی دا (@M7support)",cpy:"📋 کۆپی",pay:"ڕێکا پارەدانێ:",rAmt:"بڕێ پڕکرنێ (USDT):",note:"کۆدێ پرۆسێ (TXID):",notePh:"کۆدێ حەوالێ (TXID) ل ڤێرێ دانێ بۆ شەحنکرنا ئۆتۆماتیکی...",rBtn:"هنارتنا داواکارییا پڕکرنێ 🚀",hEmp:"تۆمارا داواکارییان یا ڤالایە",hSub:"داواکاریێن تە ل ڤێرێ دێ دیار بن",tAll:"هەمی",tFol:"فۆڵۆوەرز",tLik:"لایک",tViw:"بینین",tCom:"کۆمێنت",pIg:"ئینستاگرام",pTt:"تیک تۆک",pTg:"تێلیگرام",pYt:"یوتیوب",pFb:"فەیسبووک",pSc:"سناب چات",pTw:"تویتەر / X",pWa:"واتساب",pAl:"هەمی / گشتی",errFill:"هیڤیدارین لینکی بنڤیسە و خزمەتگوزاریێ هەلبژێرە!",okPend:"⏳ ل هیڤییا ڕەزامەندیێ یە",okOrd:"✅ داواکاری هاتە هنارتن #",errFail:"داواکاری سەرنەکەفت",errConn:"خەلەتی د پەیوەندیێ دا",okRef:"✅ چزدانا تە ب سەرکەفتی هاتە شەحنکرن!",errRef:"❌ کۆدێ TXID خەلەتە یان بەری نوکە هاتییە بکارئینان",stProg:"د قۆناغا جێبەجێکرنێ دایە",stPend:"ل هیڤییا ڕەزامەندیێ یە",stDone:"ب دووماهیک هات",stRef:"پارە زڤڕی ↩️"}
 };
 
 const PHRASES=[
@@ -63,8 +80,8 @@ const PHRASES=[
   ["يعمل علي تحديث جديد","Working After New Update","يعمل على التحديث الجديد","پشتی ئەپدەیتا نوو کار دکەن"],
   ["تعمل بعد التحديث","Working After Update","تعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["يعمل بعد التحديث","Working After Update","يعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
-  ["تعمل بعد تحديث","Working After Update","تعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
-  ["يعمل بعد تحديث","Working After Update","يعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
+  ["تعمل بعد تحديث","Working After Update","تعمل بعد تحديث","پشتی ئەپدەیتێ کار دکەن"],
+  ["يعمل بعد تحديث","Working After Update","يعمل بعد تحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["تعمل دائما","Always Working","تعمل دائماً","هەردەم کار دکەت"],
   ["يعمل دائما","Always Working","يعمل دائماً","هەردەم کار دکەت"],
   ["الضمان الذهبي","Golden Guarantee","الضمان الذهبي","گەرەنتییا زێڕین"],
@@ -332,7 +349,7 @@ const WORDS={
 function normText(s){
   return String(s||'')
     .replace(/[\u064B-\u065F\u0670\u0640\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'')
-    .replace(/\[?\(?\s*(?:kd1s(?:\.com)?|kd\s*1s|s\d{1,2}|srv\s*\d*|api\s*\d*)\s*\)?\]?\s*[-:|•]?\s*/gi,' ')
+    .replace(/\[?\(?\s*(?:kd1s(?:\.com)?|kd\s*1s|dripfeedpanel(?:\.com)?|dripfeed|dfp|s\d{1,2}|srv\s*\d*|api\s*\d*)\s*\)?\]?\s*[-:|•]?\s*/gi,' ')
     .replace(/\b20\d{2}[\/\-]\d{1,2}[\/\-]\d{1,2}\b/g,'')
     .replace(/(\d+)\s*ك(?=$|[^a-zA-Z0-9\u0600-\u06FF])/g,'$1K')
     .replace(/[أإآٱ]/g,'ا').replace(/[ىيیېئ]/g,'ي').replace(/[ةۀ]/g,'ة')
@@ -591,6 +608,7 @@ function setLang(l){
   setTxt('pInsta',t.pIg);setTxt('pTiktok',t.pTt);setTxt('pTelegram',t.pTg);
   setTxt('pYoutube',t.pYt);setTxt('pFacebook',t.pFb);setTxt('pSnapchat',t.pSc);
   setTxt('pTwitter',t.pTw);setTxt('pWhatsapp',t.pWa);setTxt('pAll',t.pAl);
+  updateWalletUI(userBalUsd);
   toggleRefillMethod();
   renderPills();
   if(allServices.length)renderCats();
@@ -645,9 +663,13 @@ function mapServices(rawList){
   return rawList.map(s=>{
     const cat=String(s.category||'General');
     const name=String(s.name||'');
+    const rateUsd=parseFloat(s.rate||0);
+    const rateIqd=s.rateIqd!==undefined?parseInt(s.rateIqd,10):Math.round(rateUsd*iqdRate);
     return Object.assign({},s,{
       cleanCat:cat,
       cleanName:name,
+      rateIqd,
+      priority:Number(s.priority||99),
       trCat:{en:translateOne(cat,'en'),ar:translateOne(cat,'ar'),ku_b:translateOne(cat,'ku_b')},
       trName:{en:translateOne(name,'en'),ar:translateOne(name,'ar'),ku_b:translateOne(name,'ku_b')},
       plat:detPlat(cat,name),
@@ -657,7 +679,7 @@ function mapServices(rawList){
 }
 
 try{
-  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_v2')||'null');
+  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v1')||'null');
   if(Array.isArray(cachedSvcs)&&cachedSvcs.length)allServices=mapServices(cachedSvcs);
 }catch(e){}
 
@@ -667,7 +689,8 @@ async function fetchServices(){
     const res=await fetch('/api/services');const txt=await res.text();let data;
     try{data=JSON.parse(txt);}catch(e){if(!allServices.length){setOpt(cEl,'API Error');setOpt(sEl,'API Error');}return;}
     if(!data||!data.success||!Array.isArray(data.services)){if(!allServices.length){const e=(data&&data.error)||'Failed';setOpt(cEl,e);setOpt(sEl,e);}return;}
-    try{localStorage.setItem('m7_svcs_v2',JSON.stringify(data.services));}catch(e){}
+    if(data.iqdRate){iqdRate=Number(data.iqdRate)||1700;updateWalletUI(userBalUsd);}
+    try{localStorage.setItem('m7_svcs_dfp_v1',JSON.stringify(data.services));}catch(e){}
     allServices=mapServices(data.services);
     if(document.activeElement!==cEl&&document.activeElement!==sEl)renderCats();
   }catch(e){if(!allServices.length){setOpt(cEl,'Error: '+e.message);setOpt(sEl,'Error');}}
@@ -692,14 +715,16 @@ function renderCats(){
 
 function renderSvcs(){
   const sEl=document.getElementById('serviceSelect'),prev=sEl.value,cat=document.getElementById('categorySelect').value,list=getFiltered().filter(s=>!cat||s.cleanCat===cat);
-  list.sort((a,b)=>(parseFloat(a.rate)||0)-(parseFloat(b.rate)||0));
+  // ڕێزبەندیا باشترین و زەمانترین خزمەتگوزاریان ل دەستپێکێ و پاشان ژ ئەرزانترین بۆ گرانترین
+  list.sort((a,b)=>(a.priority-b.priority)||((parseFloat(a.rateIqd)||0)-(parseFloat(b.rateIqd)||0)));
   const frag=document.createDocumentFragment();
   if(!list.length){const o=document.createElement('option');o.value='';o.textContent='---';frag.appendChild(o);}
   else{
     list.forEach(s=>{
       const o=document.createElement('option');
       o.value=s.service||s.id;
-      o.textContent='\u200EM7-'+(s.service||s.id)+'\u200E • '+(s.trName[lang]||s.cleanName)+' • \u200E$'+parseFloat(s.rate||0).toFixed(3)+'\u200E';
+      const badge=s.priority===1?'⭐ ':'';
+      o.textContent='\u200EM7-'+(s.service||s.id)+'\u200E • '+badge+(s.trName[lang]||s.cleanName)+' • \u200E'+fmtIqd(s.rateIqd)+'\u200E';
       frag.appendChild(o);
     });
   }
@@ -728,9 +753,10 @@ function updateInfo(){
 }
 
 function calcTotal(){
-  const w=T[lang].tot;if(!curSvc){setTxt('orderCost',w+': $0.00');return;}
+  const w=T[lang].tot;if(!curSvc){setTxt('orderCost',w+': 0 IQD');return;}
   const q=Math.max(0,parseFloat(document.getElementById('orderQuantity').value)||0);
-  setTxt('orderCost',w+': $'+((q/1000)*parseFloat(curSvc.rate||0)).toFixed(4));
+  const totalIqd=Math.round((q/1000)*parseFloat(curSvc.rateIqd||0));
+  setTxt('orderCost',w+': '+fmtIqd(totalIqd));
 }
 
 async function syncUser(){
@@ -738,7 +764,13 @@ async function syncUser(){
   try{
     const r=await fetch('/api/user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({telegramId,username,firstName})});
     const d=await r.json();
-    if(d&&d.success){userBal=parseFloat(d.balance)||0;setTxt('userBalance',fmtBal(userBal));if(d.settings){if(d.settings.usdt)setTxt('displayUsdt',d.settings.usdt);}}
+    if(d&&d.success){
+      if(d.settings){
+        if(d.settings.iqdRate)iqdRate=Number(d.settings.iqdRate)||1700;
+        if(d.settings.usdt)setTxt('displayUsdt',d.settings.usdt);
+      }
+      updateWalletUI(d.balance||0);
+    }
   }catch(e){}
 }
 
@@ -749,7 +781,12 @@ async function submitOrder(){
   try{
     const r=await fetch('/api/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({telegramId,username,serviceId:curSvc.service||curSvc.id,link,quantity})});
     const d=await r.json();
-    if(d&&d.success){if(d.newBalance!==undefined){userBal=parseFloat(d.newBalance);setTxt('userBalance',fmtBal(userBal));}msg.style.color='#10b981';msg.innerText=d.pending?t.okPend:(t.okOrd+(d.orderId||'')+' 🎉');document.getElementById('orderLink').value='';}
+    if(d&&d.success){
+      if(d.newBalance!==undefined)updateWalletUI(d.newBalance);
+      msg.style.color='#10b981';
+      msg.innerText=d.pending?t.okPend:(t.okOrd+(d.orderId||'')+' 🎉');
+      document.getElementById('orderLink').value='';
+    }
     else{msg.style.color='#ef4444';msg.innerText=(d&&d.error)||t.errFail;}
   }catch(e){msg.style.color='#ef4444';msg.innerText=t.errConn;}
 }
@@ -766,9 +803,10 @@ async function submitRefill(){
     if(d&&d.success){
       m.style.color='#10b981';
       if(d.autoCredited&&d.newBalance!==undefined){
-        userBal=parseFloat(d.newBalance);
-        setTxt('userBalance',fmtBal(userBal));
-        m.innerText=t.okRef+' (+$'+parseFloat(d.creditedAmount||amount).toFixed(2)+')';
+        updateWalletUI(d.newBalance);
+        const addedUsdt=parseFloat(d.creditedAmount||amount)||0;
+        const addedIqd=Math.round(addedUsdt*iqdRate);
+        m.innerText=t.okRef+' (+'+fmtIqd(addedIqd)+' / +'+fmtUsdt(addedUsdt)+')';
       }else{
         m.innerText=t.okRef;
       }
@@ -785,7 +823,7 @@ async function loadHistory(){
   try{
     const r=await fetch('/api/orders/'+telegramId);
     const d=await r.json();
-    if(d&&d.newBalance!==undefined){userBal=parseFloat(d.newBalance);setTxt('userBalance',fmtBal(userBal));}
+    if(d&&d.newBalance!==undefined)updateWalletUI(d.newBalance);
     const box=document.getElementById('historyBox');
     if(d&&d.orders&&d.orders.length)box.innerHTML=d.orders.map(o=>{
       const st=o.status==='Pending Approval'?t.stPend:(o.status==='Completed'?t.stDone:(o.status==='Refunded'?t.stRef:t.stProg));
@@ -805,22 +843,47 @@ async function handleLogoClick(){
     const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u,password:p})});const d=await r.json();
     if(d&&d.success){
       creds={username:u,password:p};
-      if(d.settings){document.getElementById('adminProfitInput').value=d.settings.profitPercentage||40;document.getElementById('adminQicardInput').value=d.settings.qicard||'';document.getElementById('adminUsdtInput').value=d.settings.usdt||'';document.getElementById('adminBotTokenInput').value=d.settings.botToken||'';document.getElementById('adminChatIdInput').value=d.settings.adminChatId||telegramId;document.getElementById('adminApprovalMode').value=d.settings.approvalMode||'auto';}
+      if(d.settings){
+        document.getElementById('adminProfitInput').value=d.settings.profitPercentage||40;
+        document.getElementById('adminIqdRateInput').value=d.settings.iqdRate||1700;
+        document.getElementById('adminQicardInput').value=d.settings.qicard||'';
+        document.getElementById('adminUsdtInput').value=d.settings.usdt||'';
+        document.getElementById('adminBotTokenInput').value=d.settings.botToken||'';
+        document.getElementById('adminChatIdInput').value=d.settings.adminChatId||telegramId;
+        document.getElementById('adminApprovalMode').value=d.settings.approvalMode||'auto';
+      }
       document.getElementById('adminModal').style.display='flex';
     }else alert('Wrong login');
   }
 }
 
 async function adminAddBalance(){
-  const targetTelegramId=document.getElementById('targetUserId').value.trim(),amount=parseFloat(document.getElementById('addBalanceAmount').value);
-  const r=await fetch('/api/admin/add-balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},creds,{targetTelegramId,amount}))});const d=await r.json();
-  if(d&&d.success){alert('Added! New Balance: '+fmtBal(d.newBalance));syncUser();}else alert('Failed');
+  const targetTelegramId=document.getElementById('targetUserId').value.trim(),amountIqd=parseFloat(document.getElementById('addBalanceAmount').value);
+  if(!targetTelegramId||!amountIqd)return alert('Enter User ID and IQD amount');
+  const r=await fetch('/api/admin/add-balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},creds,{targetTelegramId,amountIqd}))});const d=await r.json();
+  if(d&&d.success){
+    alert('Added! New Balance: '+fmtIqd(d.newBalanceIqd)+' ('+fmtUsdt(d.newBalance)+')');
+    syncUser();
+  }else alert('Failed');
 }
 
 async function saveAdminSettings(){
-  const payload=Object.assign({},creds,{profitPercentage:parseFloat(document.getElementById('adminProfitInput').value),qicard:document.getElementById('adminQicardInput').value.trim(),usdt:document.getElementById('adminUsdtInput').value.trim(),botToken:document.getElementById('adminBotTokenInput').value.trim(),adminChatId:document.getElementById('adminChatIdInput').value.trim(),approvalMode:document.getElementById('adminApprovalMode').value});
+  const payload=Object.assign({},creds,{
+    profitPercentage:parseFloat(document.getElementById('adminProfitInput').value),
+    iqdRate:parseFloat(document.getElementById('adminIqdRateInput').value)||1700,
+    qicard:document.getElementById('adminQicardInput').value.trim(),
+    usdt:document.getElementById('adminUsdtInput').value.trim(),
+    botToken:document.getElementById('adminBotTokenInput').value.trim(),
+    adminChatId:document.getElementById('adminChatIdInput').value.trim(),
+    approvalMode:document.getElementById('adminApprovalMode').value
+  });
   const r=await fetch('/api/admin/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();
-  if(d&&d.success){document.getElementById('adminModal').style.display='none';fetchServices();}
+  if(d&&d.success){
+    iqdRate=payload.iqdRate;
+    updateWalletUI(userBalUsd);
+    document.getElementById('adminModal').style.display='none';
+    fetchServices();
+  }
 }
 
 setLang(lang);syncUser();fetchServices();
