@@ -68,9 +68,8 @@ async function smmPost(params) {
   try { return JSON.parse(text); } catch (_) { return { error: 'Provider Error: ' + text.slice(0, 60) }; }
 }
 
-// فلتەر و ڕێزبەندیا زیرەک: بەس خزمەتگوزاریێت کێمتر ژ 2$ و ب زەمان و هاتنە دەستپێکێ
+// هەمی خزمەتگوزاریێن kd1s دئینیت و یێن ب زەمان دئێخیتە دەستپێکێ
 function filterAndRankServices(rawList, profit, iqdRate) {
-  const badRegex = /\b(no\s*refill|without\s*refill|non\s*refill|high\s*drop|slow|disabled|test\s*service)\b|بدون\s*ضمان|بدون\s*تعويض|لا\s*يوجد\s*ضمان|نقص\s*عالي|بطيء/i;
   const guaranteeRegex = /\b(refill|30\s*d|30\s*day|60\s*d|90\s*d|365\s*d|lifetime|non[\s-]*drop|no\s*drop|guaranteed)\b|ضمان|تعويض|بدون\s*نقص/i;
   const topBoostRegex = /\b(instant|fast|super\s*fast|working|updated|new|hq|real|best|top)\b|فوري|سريع|تحديث|جديد|حقيقي|🔥|⭐|⚡/i;
 
@@ -78,17 +77,12 @@ function filterAndRankServices(rawList, profit, iqdRate) {
 
   for (const s of rawList) {
     const baseRate = parseFloat(s.rate || 0);
-    // مەرجێ ئێکێ: بها د سێرڤەری دا ژ $2 نەبوریت
-    if (!baseRate || baseRate <= 0 || baseRate > 2) continue;
+    if (!baseRate || baseRate <= 0) continue;
 
     const fullText = `${s.name || ''} ${s.category || ''}`;
-    // مەرجێ دووێ: خزمەتگوزاریێت بێ زەمان و خراب لادەت
-    if (s.refill === false || badRegex.test(fullText)) continue;
-
     const hasGuarantee = s.refill === true || guaranteeRegex.test(fullText);
     const isTopSpeedOrNew = topBoostRegex.test(fullText);
 
-    // پلەبەندیکرن دا باشترین بهێنە دەستپێکا لیستێ
     let priority = 3;
     if (hasGuarantee && isTopSpeedOrNew) priority = 1;
     else if (hasGuarantee) priority = 2;
@@ -107,7 +101,6 @@ function filterAndRankServices(rawList, profit, iqdRate) {
     });
   }
 
-  // ڕێزبەندی: پلەیا ئێکێ (باشترین و ب زەمان) ل دەستپێکێ، پاشان ژ ئەرزانترین بۆ گرانترین
   filtered.sort((a, b) => (a.priority - b.priority) || (a.rateIqd - b.rateIqd));
   return filtered;
 }
