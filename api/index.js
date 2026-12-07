@@ -158,10 +158,14 @@ function filterAndRankServices(rawList, profit, iqdRate) {
     const baseRate = parseFloat(s.rate || 0);
     if (!baseRate || baseRate <= 0) continue;
 
-    const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
-    const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
+    // 1$ د Kd1s دا = 1,000 دینارێ عیراقی (IQD)
+    const baseIqd = baseRate * 1000;
+    const rateIqd = Math.max(1, Math.round(baseIqd * (1 + profit)));
 
     if (rateIqd > 5000) continue;
+
+    // دابەشی 1,700 دکەین دا ببیتە دولارێ درست ($)
+    const sellUsd = parseFloat((rateIqd / iqdRate).toFixed(4));
 
     const rawFull = `${s.name || ''} ${s.category || ''}`;
     if (disabledRegex.test(rawFull)) continue;
@@ -521,9 +525,12 @@ module.exports = async (req, res) => {
       const profit = settings ? (settings.profitPercentage / 100) : 0.40;
       const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
 
-      const rawCost = (quantity / 1000) * parseFloat(svc.rate) * (1 + profit);
-      const cost = Math.max(0.0001, parseFloat(rawCost.toFixed(4)));
-      const costIqd = Math.round(cost * iqdRate);
+      // 1$ د Kd1s دا = 1,000 دینارێ عیراقی
+      const baseIqdPer1k = parseFloat(svc.rate || 0) * 1000;
+      const sellIqdPer1k = baseIqdPer1k * (1 + profit);
+      const rawCostIqd = (quantity / 1000) * sellIqdPer1k;
+      const costIqd = Math.max(1, Math.round(rawCostIqd));
+      const cost = Math.max(0.0001, parseFloat((rawCostIqd / iqdRate).toFixed(4)));
 
       if (user.balance < cost) return res.status(200).json({ success: false, error: 'Insufficient balance!' });
 
