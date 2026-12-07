@@ -155,15 +155,13 @@ function filterAndRankServices(rawList, profit, iqdRate) {
   const seenSignatures = new Set();
 
   for (const s of rawList) {
-    // نرخێ Kd1s هەر ب دینارێ عیراقی (IQD) یە
-    const baseRateIqd = parseFloat(s.rate || 0);
-    if (!baseRateIqd || baseRateIqd <= 0) continue;
+    const baseRate = parseFloat(s.rate || 0);
+    if (!baseRate || baseRate <= 0) continue;
 
-    const rateIqd = Math.max(1, Math.round(baseRateIqd * (1 + profit)));
+    const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
+    const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
+
     if (rateIqd > 5000) continue;
-
-    // دابەشی نرخێ دولاری (1700) دکەین دا نرخێ درست ب دولار ($) دەربکەڤیت
-    const sellUsd = parseFloat((rateIqd / iqdRate).toFixed(6));
 
     const rawFull = `${s.name || ''} ${s.category || ''}`;
     if (disabledRegex.test(rawFull)) continue;
@@ -187,7 +185,7 @@ function filterAndRankServices(rawList, profit, iqdRate) {
       name: cleanName,
       category: cleanCat,
       type: s.type || 'Default',
-      rate: sellUsd.toFixed(6),
+      rate: sellUsd.toFixed(4),
       rateIqd,
       min: s.min,
       max: s.max,
@@ -523,11 +521,9 @@ module.exports = async (req, res) => {
       const profit = settings ? (settings.profitPercentage / 100) : 0.40;
       const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
 
-      // نرخێ Kd1s ب دینارە، قازانجێ لێ زێدە دکەین و دابەشی 1700 دکەین دا ببیتە دولارێ درست
-      const rateIqdPer1k = parseFloat(svc.rate || 0) * (1 + profit);
-      const rawCostIqd = (quantity / 1000) * rateIqdPer1k;
-      const costIqd = Math.max(1, Math.round(rawCostIqd));
-      const cost = Math.max(0.0001, parseFloat((rawCostIqd / iqdRate).toFixed(4)));
+      const rawCost = (quantity / 1000) * parseFloat(svc.rate) * (1 + profit);
+      const cost = Math.max(0.0001, parseFloat(rawCost.toFixed(4)));
+      const costIqd = Math.round(cost * iqdRate);
 
       if (user.balance < cost) return res.status(200).json({ success: false, error: 'Insufficient balance!' });
 
