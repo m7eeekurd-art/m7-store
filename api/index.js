@@ -68,27 +68,43 @@ async function smmPost(params) {
   try { return JSON.parse(text); } catch (_) { return { error: 'Provider Error: ' + text.slice(0, 60) }; }
 }
 
-// هەمی خزمەتگوزاریێن kd1s دئینیت و یێن ب زەمان دئێخیتە دەستپێکێ
+// فلتەرێ پاقژ: لادانا خزمەتگوزاریێن بێ زەمان و لادانا دووبارەیان
 function filterAndRankServices(rawList, profit, iqdRate) {
+  const badRegex = /\b(no\s*refill|without\s*refill|non\s*refill|high\s*drop|disabled|test\s*service)\b|بدون\s*ضمان|بدون\s*تعويض|لا\s*يوجد\s*ضمان|نقص\s*عالي/i;
   const guaranteeRegex = /\b(refill|30\s*d|30\s*day|60\s*d|90\s*d|365\s*d|lifetime|non[\s-]*drop|no\s*drop|guaranteed)\b|ضمان|تعويض|بدون\s*نقص/i;
   const topBoostRegex = /\b(instant|fast|super\s*fast|working|updated|new|hq|real|best|top)\b|فوري|سريع|تحديث|جديد|حقيقي|🔥|⭐|⚡/i;
 
   const filtered = [];
+  const seenKeys = new Set();
 
   for (const s of rawList) {
     const baseRate = parseFloat(s.rate || 0);
     if (!baseRate || baseRate <= 0) continue;
 
     const fullText = `${s.name || ''} ${s.category || ''}`;
+    if (s.refill === false || badRegex.test(fullText)) continue;
+
+    const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
+    const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
+
+    // رێگری ل دووبارەبوونا هەمان خزمەتگوزاری ب هەمان ناڤ و بها
+    const cleanName = String(s.name || '')
+      .replace(/\[(server|s)\s*\d+\]/gi, '')
+      .replace(/\((server|s)\s*\d+\)/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+    const cleanCat = String(s.category || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const dedupKey = `${cleanCat}||${cleanName}||${rateIqd}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+
     const hasGuarantee = s.refill === true || guaranteeRegex.test(fullText);
     const isTopSpeedOrNew = topBoostRegex.test(fullText);
 
     let priority = 3;
     if (hasGuarantee && isTopSpeedOrNew) priority = 1;
     else if (hasGuarantee) priority = 2;
-
-    const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
-    const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
 
     filtered.push({
       ...s,
