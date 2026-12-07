@@ -65,59 +65,120 @@ async function smmPost(params) {
     body: new URLSearchParams(params).toString()
   });
   const text = await res.text();
-  try { return JSON.parse(text); } catch (_) { return { error: 'Provider Error: ' + text.slice(0, 60) }; }
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed.error === 'string') {
+      parsed.error = parsed.error.replace(/kd1s(\.com)?/gi, 'M7');
+    }
+    return parsed;
+  } catch (_) {
+    return { error: 'Service temporarily unavailable' };
+  }
 }
 
-// فلتەرێ پاقژ: لادانا خزمەتگوزاریێن بێ زەمان و لادانا دووبارەیان
+// پاقژکرن و ڕاقیکرنا ناڤ و بەش و تێبینیان دا چ پەیڤێن سێرڤەرێ دەرەکی دیار نەبن
+function beautifyText(raw) {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/kd1s(\.com)?|peakerr|dripfeed|smm\s*panel/gi, 'M7')
+    .replace(/[\[\(]\s*(server|srv|s|provider|api)\s*#?\d*\s*[\]\)]/gi, '')
+    .replace(/\b(server|srv)\s*#?\d+\b/gi, '')
+    .replace(/سيرفر\s*#?\d+/g, '')
+    .replace(/[🎄🦊🎃🤡👻🐸🦄🍄🍔🍕~]/g, '')
+    .replace(/\s*[\|\/]+\s*/g, ' • ')
+    .replace(/\s+-\s+/g, ' • ')
+    .replace(/(\s*•\s*)+/g, ' • ')
+    .replace(/^[\s•\-:]+|[\s•\-:]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+// کلیلێ ناسینێ بۆ لادانا دووبارەیان (وەک 18461 و 18462 یان 18304 و 18310)
+function buildDedupSignature(cleanName, rateIqd) {
+  const normalized = cleanName
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+  return `${normalized}||${rateIqd}`;
+}
+
+// پۆلێنکرنا پلاتفۆرمان بۆ تەسەلسولەکا ڕێکخستی
+function getPlatformOrder(text) {
+  const t = text.toLowerCase();
+  if (/instagram|انستغرام|انستقرام|إنستغرام|إنستقرام/.test(t)) return 1;
+  if (/tiktok|تيك\s*توك|تيكتوك/.test(t)) return 2;
+  if (/telegram|تليجرام|تيليجرام|تليغرام/.test(t)) return 3;
+  if (/youtube|يوتيوب/.test(t)) return 4;
+  if (/facebook|فيسبوك|فيس\s*بوك/.test(t)) return 5;
+  if (/snapchat|سناب/.test(t)) return 6;
+  if (/twitter|تويتر|\bx\b/.test(t)) return 7;
+  return 8;
+}
+
+// هەمی جۆر (ئەرزان و گران، زەمان و بێ زەمان) بێی دووبارەبوون و ب تەسەلسول
 function filterAndRankServices(rawList, profit, iqdRate) {
-  const badRegex = /\b(no\s*refill|without\s*refill|non\s*refill|high\s*drop|disabled|test\s*service)\b|بدون\s*ضمان|بدون\s*تعويض|لا\s*يوجد\s*ضمان|نقص\s*عالي/i;
+  const disabledRegex = /\b(disabled|test\s*service)\b/i;
   const guaranteeRegex = /\b(refill|30\s*d|30\s*day|60\s*d|90\s*d|365\s*d|lifetime|non[\s-]*drop|no\s*drop|guaranteed)\b|ضمان|تعويض|بدون\s*نقص/i;
-  const topBoostRegex = /\b(instant|fast|super\s*fast|working|updated|new|hq|real|best|top)\b|فوري|سريع|تحديث|جديد|حقيقي|🔥|⭐|⚡/i;
+  const noGuaranteeRegex = /\b(no\s*refill|without\s*refill|non\s*refill)\b|بدون\s*ضمان|بدون\s*تعويض|لا\s*يوجد\s*ضمان/i;
 
   const filtered = [];
-  const seenKeys = new Set();
+  const seenSignatures = new Set();
 
   for (const s of rawList) {
     const baseRate = parseFloat(s.rate || 0);
     if (!baseRate || baseRate <= 0) continue;
 
-    const fullText = `${s.name || ''} ${s.category || ''}`;
-    if (s.refill === false || badRegex.test(fullText)) continue;
+    const rawFull = `${s.name || ''} ${s.category || ''}`;
+    if (disabledRegex.test(rawFull)) continue;
+
+    const cleanName = beautifyText(s.name);
+    const cleanCat = beautifyText(s.category) || 'General Services';
+    const cleanDesc = beautifyText(s.desc || s.description || '');
+    if (!cleanName) continue;
 
     const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
     const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
 
-    // رێگری ل دووبارەبوونا هەمان خزمەتگوزاری ب هەمان ناڤ و بها
-    const cleanName = String(s.name || '')
-      .replace(/\[(server|s)\s*\d+\]/gi, '')
-      .replace(/\((server|s)\s*\d+\)/gi, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toLowerCase();
-    const cleanCat = String(s.category || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    const dedupKey = `${cleanCat}||${cleanName}||${rateIqd}`;
-    if (seenKeys.has(dedupKey)) continue;
-    seenKeys.add(dedupKey);
+    // لادانا دووبارەبوونا هەمان خزمەتگوزاری ب هەمان ناڤ و بها
+    const sig = buildDedupSignature(cleanName, rateIqd);
+    if (seenSignatures.has(sig)) continue;
+    seenSignatures.add(sig);
 
-    const hasGuarantee = s.refill === true || guaranteeRegex.test(fullText);
-    const isTopSpeedOrNew = topBoostRegex.test(fullText);
-
-    let priority = 3;
-    if (hasGuarantee && isTopSpeedOrNew) priority = 1;
-    else if (hasGuarantee) priority = 2;
+    const hasGuarantee = !noGuaranteeRegex.test(rawFull) && (s.refill === true || guaranteeRegex.test(rawFull));
+    const platformRank = getPlatformOrder(`${cleanCat} ${cleanName}`);
 
     filtered.push({
-      ...s,
+      service: s.service,
+      name: cleanName,
+      category: cleanCat,
+      type: s.type || 'Default',
       rate: sellUsd.toFixed(4),
       rateIqd,
-      priority,
-      average_time: s.average_time || s.avg_time || '',
-      start_time: s.start_time || '',
-      desc: s.desc || s.description || ''
+      min: s.min,
+      max: s.max,
+      refill: hasGuarantee,
+      dripfeed: Boolean(s.dripfeed),
+      cancel: Boolean(s.cancel),
+      platformRank,
+      average_time: beautifyText(s.average_time || s.avg_time || ''),
+      start_time: beautifyText(s.start_time || ''),
+      desc: cleanDesc
     });
   }
 
-  filtered.sort((a, b) => (a.priority - b.priority) || (a.rateIqd - b.rateIqd));
+  // تەسەلسول: پلاتفۆرم -> بەش -> ژ ئەرزانترین بۆ گرانترین -> زەمان پێش بێ زەمان د هەمان بهای دا
+  filtered.sort((a, b) =>
+    (a.platformRank - b.platformRank) ||
+    a.category.localeCompare(b.category) ||
+    (a.rateIqd - b.rateIqd) ||
+    (Number(b.refill) - Number(a.refill)) ||
+    (Number(a.service) - Number(b.service))
+  );
+
   return filtered;
 }
 
@@ -135,7 +196,7 @@ async function sendAlert(db, text) {
   } catch (_) {}
 }
 
-// پشکنینا داواکارییان د kd1s دا و زڤڕاندنا پارەی ب شێوەیێ ئۆتۆماتیکی
+// پشکنینا داواکارییان د سێرڤەری دا و زڤڕاندنا پارەی ب شێوەیێ ئۆتۆماتیکی
 async function syncUserOrders(db, tid) {
   const orders = await db.Order.find({ telegramId: tid }).sort({ createdAt: -1 }).limit(20);
   const apiKey = getApiKey();
@@ -219,7 +280,6 @@ module.exports = async (req, res) => {
   }
 
   try {
-    // وەلامدانا /start د تێلیگرامی دا ب دوگما مینی ئەپێ
     if (path === '/api/telegram-webhook') {
       const msg = body && body.message;
       if (msg && msg.text && msg.text.trim().startsWith('/start')) {
@@ -234,7 +294,7 @@ module.exports = async (req, res) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               chat_id: msg.chat.id,
-              text: `👋 Welcome <b>${fname}</b> to <b>M7 Store</b>!`,
+              text: `👋 Welcome <b>${fname}</b> to <b>M7 Growth</b>!`,
               parse_mode: 'HTML',
               reply_markup: {
                 inline_keyboard: [[{ text: 'Open App', web_app: { url: miniAppUrl } }]]
@@ -248,7 +308,7 @@ module.exports = async (req, res) => {
 
     if (path === '/api/services') {
       const apiKey = getApiKey();
-      if (!apiKey) return res.status(200).json({ success: false, error: 'KD1S_API_KEY missing' });
+      if (!apiKey) return res.status(200).json({ success: false, error: 'Services unavailable' });
 
       let profit = 0.40;
       let iqdRate = 1700;
@@ -264,7 +324,7 @@ module.exports = async (req, res) => {
       } catch (_) {}
 
       const data = await smmPost({ key: apiKey, action: 'services' });
-      if (!Array.isArray(data)) return res.status(200).json({ success: false, error: (data && data.error) || 'Invalid Key' });
+      if (!Array.isArray(data)) return res.status(200).json({ success: false, error: (data && data.error) || 'Services unavailable' });
 
       const services = filterAndRankServices(data, profit, iqdRate);
       return res.status(200).json({ success: true, iqdRate, services });
@@ -298,6 +358,7 @@ module.exports = async (req, res) => {
       const svc = Array.isArray(list) ? list.find(s => String(s.service || s.id) === String(serviceId)) : null;
       if (!svc) return res.status(200).json({ success: false, error: 'Service not found' });
 
+      const cleanSvcName = beautifyText(svc.name) || `Service #${serviceId}`;
       const settings = await db.Settings.findOne({ key: 'main' });
       const profit = settings ? (settings.profitPercentage / 100) : 0.40;
       const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
@@ -312,8 +373,8 @@ module.exports = async (req, res) => {
       const uIdStr = telegramId || 'Unknown ID';
 
       if (((settings && settings.approvalMode) || 'auto') === 'manual') {
-        const p = await db.Order.create({ telegramId, username, serviceId, serviceName: svc.name, link, quantity, cost, status: 'Pending Approval' });
-        await sendAlert(db, `⏳ <b>داواکارییا په‌ندینگ #${p._id}</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n📦 <b>خزمەتگوزاری:</b> #${serviceId} (${svc.name})\n🔗 <b>لینک:</b> ${link}\n🔢 <b>چەنداتی:</b> ${quantity}\n💰 <b>کوژمە:</b> ${costIqd.toLocaleString()} IQD (${cost.toFixed(2)} USDT)`);
+        const p = await db.Order.create({ telegramId, username, serviceId, serviceName: cleanSvcName, link, quantity, cost, status: 'Pending Approval' });
+        await sendAlert(db, `⏳ <b>داواکارییا په‌ندینگ #${p._id}</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n📦 <b>خزمەتگوزاری:</b> #${serviceId} (${cleanSvcName})\n🔗 <b>لینک:</b> ${link}\n🔢 <b>چەنداتی:</b> ${quantity}\n💰 <b>کوژمە:</b> ${costIqd.toLocaleString()} IQD (${cost.toFixed(2)} USDT)`);
         return res.status(200).json({ success: true, pending: true });
       }
 
@@ -323,8 +384,8 @@ module.exports = async (req, res) => {
         await user.save();
         const remIqd = Math.round(user.balance * iqdRate);
 
-        await db.Order.create({ telegramId, username, orderId: String(orderRes.order), serviceId, serviceName: svc.name, link, quantity, cost, status: 'In Progress' });
-        await sendAlert(db, `✅ <b>داواکارییا سه‌رکه‌فتی #${orderRes.order}</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n📦 <b>خزمەتگوزاری:</b> #${serviceId} (${svc.name})\n🔗 <b>لینک:</b> ${link}\n🔢 <b>چەنداتی:</b> ${quantity}\n💸 <b>کوژمە:</b> ${costIqd.toLocaleString()} IQD (${cost.toFixed(2)} USDT)\n💳 <b>ماوەیا باڵانسی:</b> ${remIqd.toLocaleString()} IQD (${user.balance.toFixed(2)} USDT)`);
+        await db.Order.create({ telegramId, username, orderId: String(orderRes.order), serviceId, serviceName: cleanSvcName, link, quantity, cost, status: 'In Progress' });
+        await sendAlert(db, `✅ <b>داواکارییا سه‌رکه‌فتی #${orderRes.order}</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n📦 <b>خزمەتگوزاری:</b> #${serviceId} (${cleanSvcName})\n🔗 <b>لینک:</b> ${link}\n🔢 <b>چەنداتی:</b> ${quantity}\n💸 <b>کوژمە:</b> ${costIqd.toLocaleString()} IQD (${cost.toFixed(2)} USDT)\n💳 <b>ماوەیا باڵانسی:</b> ${remIqd.toLocaleString()} IQD (${user.balance.toFixed(2)} USDT)`);
         return res.status(200).json({ success: true, orderId: orderRes.order, newBalance: user.balance });
       }
       return res.status(200).json({ success: false, error: (orderRes && orderRes.error) || 'Order failed' });
@@ -343,7 +404,6 @@ module.exports = async (req, res) => {
       const uTag = username ? `@${username}` : 'No Username';
       const uIdStr = telegramId || 'Unknown ID';
 
-      // شەحنکرنا ئۆتۆماتیکی یا USDT (1 USDT = 1,700 IQD)
       if (method === 'USDT' && note) {
         const txMatch = String(note).match(/[a-fA-F0-9]{64}/);
         if (txMatch) {
