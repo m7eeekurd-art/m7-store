@@ -76,26 +76,38 @@ async function smmPost(params) {
   }
 }
 
-// پاقژکرن و ڕاقیکرنا ناڤ و بەش و تێبینیان دا چ پەیڤێن سێرڤەرێ دەرەکی دیار نەبن
+// پاقژکرنا تەمام بێی چ ئیمۆجی یان نیشانێن  و ڕێکخستنا ناڤان ب شێوەیەکێ ڕاقی
 function beautifyText(raw) {
   if (!raw) return '';
-  return String(raw)
+  let text = String(raw)
+    // لادانا هەمی ئیمۆجیان ب دروستی (Unicode) و لادانا هەر نیشانەکا 
+    .replace(/\p{Extended_Pictographic}|\p{Emoji_Presentation}|\uFE0F|\u200D|\uFFFD/gu, '')
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
     .replace(/https?:\/\/\S+/gi, '')
     .replace(/kd1s(\.com)?|peakerr|dripfeed|smm\s*panel/gi, 'M7')
     .replace(/[\[\(]\s*(server|srv|s|provider|api)\s*#?\d*\s*[\]\)]/gi, '')
     .replace(/\b(server|srv)\s*#?\d+\b/gi, '')
     .replace(/سيرفر\s*#?\d+/g, '')
-    .replace(/[🎄🦊🎃🤡👻🐸🦄🍄🍔🍕~]/g, '')
-    .replace(/\s*[\|\/]+\s*/g, ' • ')
+    .replace(/[\[\]\(\)~|]/g, ' • ')
+    .replace(/\s+\/\s+/g, ' • ')
     .replace(/\s+-\s+/g, ' • ')
+    .replace(/[•·]+/g, ' • ')
     .replace(/(\s*•\s*)+/g, ' • ')
-    .replace(/^[\s•\-:]+|[\s•\-:]+$/g, '')
+    .replace(/^[\s•\-:,.]+|[\s•\-:,.]+$/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
+
+  // دابەشکرن و پاقژکرنا هەر بەشەکێ د ناڤبەرا خالان دا
+  const parts = text
+    .split('•')
+    .map(p => p.replace(/^[\s\-:,.]+|[\s\-:,.]+$/g, '').trim())
+    .filter(p => p.length > 0 && /[\p{L}\p{N}]/u.test(p));
+
+  return parts.join(' • ');
 }
 
-// کلیلێ ناسینێ بۆ لادانا دووبارەیان (وەک 18461 و 18462 یان 18304 و 18310)
+// کلیلێ ناسینێ بۆ لادانا دووبارەیان
 function buildDedupSignature(cleanName, rateIqd) {
   const normalized = cleanName
     .toLowerCase()
@@ -135,10 +147,13 @@ function filterAndRankServices(rawList, profit, iqdRate) {
     const rawFull = `${s.name || ''} ${s.category || ''}`;
     if (disabledRegex.test(rawFull)) continue;
 
-    const cleanName = beautifyText(s.name);
     const cleanCat = beautifyText(s.category) || 'General Services';
+    let cleanName = beautifyText(s.name);
+    // ئەگەر ناڤ ب تنێ ئیمۆجی بوو، ناڤێ بەشێ وێ ل جهی دانێ دا چ جار ڤالا نەبیت
+    if (!cleanName || !/[\p{L}\p{N}]/u.test(cleanName)) {
+      cleanName = cleanCat;
+    }
     const cleanDesc = beautifyText(s.desc || s.description || '');
-    if (!cleanName) continue;
 
     const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
     const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
