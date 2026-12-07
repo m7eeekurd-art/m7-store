@@ -80,7 +80,7 @@ const T={
     manBtnAsia:"💬 طلب رقم آسيا سيل عبر الخاص (@M7support)",
     cpy:"📋 نسخ",note:"رمز العملية (TXID / Hash):",notePh:"الصق رمز التحويل (TXID / Hash) للتحقق التلقائي...",rBtn:"تحقق وشحن تلقائي 🚀",
     hEmp:"سجل الطلبات فارغ",hSub:"الطلبات التي تقوم بتثبيتها ستظهر هنا",
-    tAll:"الكل",tFol:"متابعين",tLik:"لايكات",tViw:"مشاهدات",tCom:"تعليقات",
+    tAll:"الكل",tFol:"متابعين",tLik:"لايكات",tViw:"مشاهدات",
     pIg:"إنستغرام",pTt:"تيك توك",pTg:"تيليجرام",pYt:"يوتيوب",pFb:"فيسبوك",pSc:"سناب شات",pTw:"تويتر / X",pWa:"واتساب",pAl:"الكل / عام",
     errFill:"يرجى إدخال الرابط واختيار الخدمة!",okPend:"⏳ بانتظار الموافقة",okOrd:"✅ تم تنفيذ الطلب #",
     errFail:"فشل تنفيذ الطلب",errConn:"خطأ في الاتصال",okRef:"✅ تم الشحن بنجاح!",
@@ -110,7 +110,7 @@ const T={
     manBtnAsia:"💬 Request Asiacell Number in DM (@M7support)",
     cpy:"📋 Copy",note:"Transaction Hash (TXID / Hash):",notePh:"Paste transaction hash (TXID / Hash) for auto credit...",rBtn:"Verify & Top Up 🚀",
     hEmp:"Order history is empty",hSub:"Your submitted orders will appear here",
-    tAll:"All",tFol:"Followers",tLik:"Likes",tViw:"Views",tCom:"Comments",
+    tAll:"All",tFol:"Followers",tLik:"Likes",tViw:"Views",
     pIg:"Instagram",pTt:"TikTok",pTg:"Telegram",pYt:"YouTube",pFb:"Facebook",pSc:"Snapchat",pTw:"Twitter / X",pWa:"WhatsApp",pAl:"All / General",
     errFill:"Please enter link and select a service!",okPend:"⏳ Pending Approval",okOrd:"✅ Order #",
     errFail:"Order Failed",errConn:"Connection Error",okRef:"✅ Top-Up Credited!",
@@ -714,7 +714,7 @@ function setLang(l){
 
 function renderPills(){
   const t=T[lang],box=document.getElementById('typesContainer');if(!box)return;box.innerHTML='';
-  [{id:'all',n:t.tAll},{id:'follower',n:t.tFol},{id:'like',n:t.tLik},{id:'view',n:t.tViw},{id:'comment',n:t.tCom}].forEach(x=>{
+  [{id:'all',n:t.tAll},{id:'follower',n:t.tFol},{id:'like',n:t.tLik},{id:'view',n:t.tViw}].forEach(x=>{
     const d=document.createElement('div');d.className='type-pill'+(curType===x.id?' selected':'');d.textContent=x.n;
     d.onclick=()=>{
       curType=x.id;
@@ -814,9 +814,6 @@ function getUnifiedCatLabel(plat,tp,l){
   if(tp==='view'){
     return l==='ar'?`${pName} • مشاهدات، ريلز وستوري (جميع الأنواع)`:`${pName} • Views, Reels & Stories (All Types)`;
   }
-  if(tp==='comment'){
-    return l==='ar'?`${pName} • تعليقات (جميع الأنواع)`:`${pName} • Comments (All Types)`;
-  }
   return l==='ar'?`${pName} • خدمات أخرى`:`${pName} • Other Services`;
 }
 
@@ -839,7 +836,7 @@ function mapServices(rawList){
       plat:detPlat(cat,name),
       tp:detType(cat,name)
     });
-  });
+  }).filter(s=>s.tp!=='comment');
 }
 
 try{
@@ -863,12 +860,12 @@ async function fetchServices(){
 
 function getPlatformServices(){
   const q=document.getElementById('serviceSearch').value.trim().toLowerCase();
-  return allServices.filter(s=>(curPlat==='All'||s.plat===curPlat)&&(!q||String(s.service||s.id).includes(q)||s.cleanName.toLowerCase().includes(q)||s.cleanCat.toLowerCase().includes(q)||(s.trName[lang]||'').toLowerCase().includes(q)||(s.trCat[lang]||'').toLowerCase().includes(q)));
+  return allServices.filter(s=>s.tp!=='comment'&&(curPlat==='All'||s.plat===curPlat)&&(!q||String(s.service||s.id).includes(q)||s.cleanName.toLowerCase().includes(q)||s.cleanCat.toLowerCase().includes(q)||(s.trName[lang]||'').toLowerCase().includes(q)||(s.trCat[lang]||'').toLowerCase().includes(q)));
 }
 
 function renderCats(){
   const cEl=document.getElementById('categorySelect'),prev=cEl.value,platSvcs=getPlatformServices();
-  const typeOrder=['follower','like','view','comment','other'];
+  const typeOrder=['follower','like','view','other'];
   const availableTypes=typeOrder.filter(tp=>platSvcs.some(s=>s.tp===tp));
 
   const frag=document.createDocumentFragment();
