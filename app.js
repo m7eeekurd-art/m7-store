@@ -54,7 +54,7 @@ function updateWalletUI(usdVal){
   setTxt('userBalanceUsdt',fmtIqd(iqdVal));
   const rateFmt=Math.round(iqdRate).toLocaleString('en-US');
   setTxt('ratePillUsdt','= '+rateFmt+' IQD');
-  setTxt('ratePillIqdLabel',rateFmt+' IQD (QiCard / Mastercard)');
+  setTxt('ratePillIqdLabel',rateFmt+' IQD (QiCard / Mastercard / Asiacell)');
 }
 
 const T={
@@ -74,8 +74,10 @@ const T={
     hintLtc:"أرسل عملة LTC (Litecoin) إلى العنوان أعلاه، ثم اكتب الكمية المرسلة والصق رمز العملية (TXID) للشحن التلقائي.",
     amtUsdt:"المبلغ المرسل (USDT):",amtTon:"الكمية المرسلة (TON / Gram):",amtLtc:"الكمية المرسلة (LTC):",
     chatSup:"💬 مراسلة الدعم",
-    manHint:"اضغط أدناه لمراسلة الدعم في الخاص برسالة جاهزة لطلب رقم التحويل عبر QiCard أو Mastercard، وبعد التحويل أرسل صورة الإيصال ليتم شحن رصيدك فوراً:",
+    manHint:"اضغط أدناه لمراسلة الدعم في الخاص برسالة جاهزة لطلب رقم التحويل عبر QiCard أو Mastercard أو آسيا سيل، وبعد التحويل أرسل صورة الإيصال ليتم شحن رصيدك فوراً:",
     manBtn:"💬 طلب رقم التحويل عبر الخاص (@M7support)",
+    manHintAsia:"اضغط أدناه لمراسلة الدعم في الخاص برسالة جاهزة لطلب رقم آسيا سيل (Asiacell) للتحويل، وبعد تحويل الرصيد أرسل صورة الإيصال ليتم شحن حسابك فوراً:",
+    manBtnAsia:"💬 طلب رقم آسيا سيل عبر الخاص (@M7support)",
     cpy:"📋 نسخ",note:"رمز العملية (TXID / Hash):",notePh:"الصق رمز التحويل (TXID / Hash) للتحقق التلقائي...",rBtn:"تحقق وشحن تلقائي 🚀",
     hEmp:"سجل الطلبات فارغ",hSub:"الطلبات التي تقوم بتثبيتها ستظهر هنا",
     tAll:"الكل",tFol:"متابعين",tLik:"لايكات",tViw:"مشاهدات",tCom:"تعليقات",
@@ -102,8 +104,10 @@ const T={
     hintLtc:"Send LTC (Litecoin) to the address above, then enter the amount sent and paste your TXID for automatic credit.",
     amtUsdt:"Amount Sent (USDT):",amtTon:"Amount Sent (TON / Gram):",amtLtc:"Amount Sent (LTC):",
     chatSup:"💬 Message Support",
-    manHint:"Tap below to message support in DM with a ready request for QiCard or Mastercard transfer details, then send your receipt for instant top-up:",
+    manHint:"Tap below to message support in DM with a ready request for QiCard, Mastercard, or Asiacell transfer details, then send your receipt for instant top-up:",
     manBtn:"💬 Request Transfer Number in DM (@M7support)",
+    manHintAsia:"Tap below to message support in DM with a ready request for the Asiacell transfer number, then send your receipt for instant top-up:",
+    manBtnAsia:"💬 Request Asiacell Number in DM (@M7support)",
     cpy:"📋 Copy",note:"Transaction Hash (TXID / Hash):",notePh:"Paste transaction hash (TXID / Hash) for auto credit...",rBtn:"Verify & Top Up 🚀",
     hEmp:"Order history is empty",hSub:"Your submitted orders will appear here",
     tAll:"All",tFol:"Followers",tLik:"Likes",tViw:"Views",tCom:"Comments",
@@ -130,8 +134,10 @@ const T={
     hintLtc:"دراڤێ LTC (Litecoin) بۆ ناونیشانێ ل سەری بنێرە، پاشی بنڤیسە کا تە چەند فرێکرینە و کۆدێ حەوالێ (TXID) دانێ دا ب شێوەیێ ئۆتۆماتیکی باڵانسێ تە بهێتە پڕکرن.",
     amtUsdt:"بڕێ پارەیێ فرێکری (USDT):",amtTon:"بڕێ فرێکری (TON / Gram):",amtLtc:"بڕێ فرێکری (LTC):",
     chatSup:"💬 نامە بۆ دەعمی",
-    manHint:"ل خوارێ کلیک بکە دا د تایبەت دا ب ڕیسالەکا حازر ژمارا حەوالێ ژ دەعمی بخوازی ب ڕێکا QiCard یان Mastercard، و پشتی فرێکرنێ وێنێ پسوولێ بنێرە دا باڵانسێ تە بهێتە شەحنکرن:",
+    manHint:"ل خوارێ کلیک بکە دا د تایبەت دا ب ڕیسالەکا حازر ژمارا حەوالێ ژ دەعمی بخوازی ب ڕێکا QiCard یان Mastercard یان ئاسیاسێل، و پشتی فرێکرنێ وێنێ پسوولێ بنێرە دا باڵانسێ تە بهێتە شەحنکرن:",
     manBtn:"💬 داخوازکرنا ژمارێ د تایبەت دا (@M7support)",
+    manHintAsia:"ل خوارێ کلیک بکە دا د تایبەت دا ب ڕیسالەکا حازر ژمارا ئاسیاسێل (Asiacell) ژ دەعمی بخوازی، و پشتی فرێکرنا باڵانسی وێنێ پسوولێ بنێرە دا حسابێ تە ئێکسەر بهێتە شەحنکرن:",
+    manBtnAsia:"💬 داخوازکرنا ژمارا ئاسیاسێل د تایبەت دا (@M7support)",
     cpy:"📋 کۆپی",note:"کۆدێ پرۆسێ (TXID / Hash):",notePh:"کۆدێ حەوالێ (TXID / Hash) ل ڤێرێ دانێ بۆ شەحنکرنا ئۆتۆماتیکی...",rBtn:"پشکنین و شەحنکرنا ئۆتۆماتیکی 🚀",
     hEmp:"تۆمارا داواکارییان یا ڤالایە",hSub:"داواکاریێن تە ل ڤێرێ دێ دیار بن",
     tAll:"هەمی",tFol:"فۆڵۆوەرز",tLik:"لایک",tViw:"بینین",tCom:"کۆمێنت",
@@ -637,7 +643,8 @@ function selectRefillMethod(method){
     USDT:'tabPayUsdt',
     TON:'tabPayTon',
     LTC:'tabPayLtc',
-    QiCard:'tabPayCard'
+    QiCard:'tabPayCard',
+    Asiacell:'tabPayAsia'
   };
   Object.keys(tabMap).forEach(k=>{
     const el=document.getElementById(tabMap[k]);
@@ -650,9 +657,11 @@ function selectRefillMethod(method){
   const msg=document.getElementById('refillMsg');
   if(msg)msg.innerText='';
 
-  if(curRefillMethod==='QiCard'){
+  if(curRefillMethod==='QiCard'||curRefillMethod==='Asiacell'){
     if(autoBox)autoBox.style.display='none';
     if(manBox)manBox.style.display='block';
+    setTxt('txtManualHint',curRefillMethod==='Asiacell'?t.manHintAsia:t.manHint);
+    setTxt('txtManualSupportBtn',curRefillMethod==='Asiacell'?t.manBtnAsia:t.manBtn);
     return;
   }
 
@@ -682,12 +691,22 @@ function selectRefillMethod(method){
 
 function openSupportChat(){
   let text='';
-  if(lang==='ar'){
-    text='مرحباً، أريد شحن رصيدي عبر QiCard أو Mastercard، ممكن ترسل لي رقم التحويل؟';
-  }else if(lang==='ku_b'){
-    text='سلاڤ، من دڤێت باڵانسێ خۆ ب ڕێکا QiCard یان Mastercard شەحن بکەم، زەحمەت نەبیت ژمارێ بنێرە دا پارەی فرێکەم.';
+  if(curRefillMethod==='Asiacell'){
+    if(lang==='ar'){
+      text='مرحباً، أريد شحن رصيدي عبر رصيد آسيا سيل (Asiacell)، ممكن ترسل لي الرقم للتحويل؟';
+    }else if(lang==='ku_b'){
+      text='سلاڤ، من دڤێت باڵانسێ خۆ ب ڕێکا ئاسیاسێل (Asiacell) شەحن بکەم، زەحمەت نەبیت ژمارێ بنێرە دا باڵانسی فرێکەم.';
+    }else{
+      text='Hello, I want to top up my balance via Asiacell transfer. Please send me the phone number.';
+    }
   }else{
-    text='Hello, I want to top up my balance via QiCard or Mastercard. Please send me the transfer details.';
+    if(lang==='ar'){
+      text='مرحباً، أريد شحن رصيدي عبر QiCard أو Mastercard أو آسيا سيل، ممكن ترسل لي معلومات التحويل؟';
+    }else if(lang==='ku_b'){
+      text='سلاڤ، من دڤێت باڵانسێ خۆ ب ڕێکا QiCard یان Mastercard یان ئاسیاسێل شەحن بکەم، زەحمەت نەبیت ژمارێ بنێرە دا پارەی فرێکەم.';
+    }else{
+      text='Hello, I want to top up my balance via QiCard, Mastercard, or Asiacell. Please send me the transfer details.';
+    }
   }
   const url='https://t.me/M7support?text='+encodeURIComponent(text);
   if(tg&&typeof tg.openTelegramLink==='function'){
@@ -729,10 +748,11 @@ function setLang(l){
   setTxt('badgeAuto2',t.badgeAuto);
   setTxt('badgeAuto3',t.badgeAuto);
   setTxt('badgeManual',t.badgeMan);
+  setTxt('badgeManual2',t.badgeMan);
   setTxt('txtRateNoteTitle',t.rateTit);
   setTxt('txtChatSupportTop',t.chatSup);
-  setTxt('txtManualHint',t.manHint);
-  setTxt('txtManualSupportBtn',t.manBtn);
+  setTxt('txtManualHint',curRefillMethod==='Asiacell'?t.manHintAsia:t.manHint);
+  setTxt('txtManualSupportBtn',curRefillMethod==='Asiacell'?t.manBtnAsia:t.manBtn);
   setTxt('txtRefillNoteLabel',t.note);
   const rn=document.getElementById('refillNote');if(rn)rn.placeholder=t.notePh;
   setTxt('txtRefillBtn',t.rBtn);
@@ -1016,7 +1036,7 @@ async function submitOrder(){
 }
 
 async function submitRefill(){
-  if(curRefillMethod==='QiCard'){openSupportChat();return;}
+  if(curRefillMethod==='QiCard'||curRefillMethod==='Asiacell'){openSupportChat();return;}
   const amount=parseFloat(document.getElementById('refillAmount').value)||0;
   const note=document.getElementById('refillNote').value.trim();
   const m=document.getElementById('refillMsg'),t=T[lang];
