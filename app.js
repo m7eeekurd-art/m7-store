@@ -36,9 +36,8 @@ function copyText(t,btn){if(!t)return;if(navigator.clipboard)navigator.clipboard
 function fmtUsd(n){
   const v=Math.max(0,parseFloat(n)||0);
   if(v===0)return'$0.00';
-  const s=v.toFixed(4).replace(/0+$/,'').replace(/\.$/,'');
-  const p=s.split('.');
-  return !p[1]?'$'+p[0]+'.00':(p[1].length===1?'$'+s+'0':'$'+s);
+  if(v<0.01)return'$'+v.toFixed(4).replace(/0+$/,'').replace(/\.$/,'');
+  return'$'+v.toFixed(2);
 }
 function fmtIqd(n){
   const v=Math.max(0,Math.round(parseFloat(n)||0));
@@ -51,8 +50,8 @@ function fmtUsdt(usd){
 function updateWalletUI(usdVal){
   userBalUsd=Math.max(0,parseFloat(usdVal)||0);
   const iqdVal=Math.round(userBalUsd*iqdRate);
-  setTxt('userBalanceIqd',fmtIqd(iqdVal));
-  setTxt('userBalanceUsdt',fmtUsdt(userBalUsd));
+  setTxt('userBalanceIqd',fmtUsd(userBalUsd));
+  setTxt('userBalanceUsdt',fmtIqd(iqdVal));
   const rateFmt=Math.round(iqdRate).toLocaleString('en-US');
   setTxt('ratePillUsdt','= '+rateFmt+' IQD');
   setTxt('ratePillIqdLabel',rateFmt+' IQD (QiCard / Mastercard)');
@@ -881,7 +880,8 @@ function mapServices(rawList){
 }
 
 try{
-  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v5')||'null');
+  localStorage.removeItem('m7_svcs_dfp_v5');
+  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v6')||'null');
   if(Array.isArray(cachedSvcs)&&cachedSvcs.length)allServices=mapServices(cachedSvcs);
 }catch(e){}
 
@@ -892,7 +892,7 @@ async function fetchServices(){
     try{data=JSON.parse(txt);}catch(e){if(!allServices.length){setOpt(cEl,'API Error');setOpt(sEl,'API Error');}return;}
     if(!data||!data.success||!Array.isArray(data.services)){if(!allServices.length){const e=(data&&data.error)||'Failed';setOpt(cEl,e);setOpt(sEl,e);}return;}
     if(data.iqdRate){iqdRate=Number(data.iqdRate)||1700;updateWalletUI(userBalUsd);}
-    try{localStorage.setItem('m7_svcs_dfp_v5',JSON.stringify(data.services));}catch(e){}
+    try{localStorage.setItem('m7_svcs_dfp_v6',JSON.stringify(data.services));}catch(e){}
     allServices=mapServices(data.services);
     if(document.activeElement!==cEl&&document.activeElement!==sEl)renderCats();
   }catch(e){if(!allServices.length){setOpt(cEl,'Error: '+e.message);setOpt(sEl,'Error');}}
@@ -933,7 +933,7 @@ function renderSvcs(){
   const sEl=document.getElementById('serviceSelect'),prev=sEl.value,selTp=document.getElementById('categorySelect').value;
   const list=getPlatformServices().filter(s=>!selTp||s.tp===selTp);
 
-  list.sort((a,b)=>((a.rateIqd||0)-(b.rateIqd||0))||(Number(a.service||a.id)-Number(b.service||b.id)));
+  list.sort((a,b)=>((a.rateUsd||0)-(b.rateUsd||0))||(Number(a.service||a.id)-Number(b.service||b.id)));
 
   const frag=document.createDocumentFragment();
   if(!list.length){
@@ -943,7 +943,7 @@ function renderSvcs(){
       const o=document.createElement('option');
       o.value=s.service||s.id;
       const pIqd=s.rateIqd||Math.max(1,Math.round((s.rateUsd||0)*iqdRate));
-      o.textContent='\u200EM7-'+(s.service||s.id)+'\u200E • '+(s.trName[lang]||s.cleanName)+' • \u200E'+fmtIqd(pIqd)+' ('+fmtUsd(s.rateUsd)+')\u200E';
+      o.textContent='\u200EM7-'+(s.service||s.id)+'\u200E • '+(s.trName[lang]||s.cleanName)+' • \u200E'+fmtUsd(s.rateUsd)+' ('+fmtIqd(pIqd)+')\u200E';
       frag.appendChild(o);
     });
   }
@@ -973,11 +973,11 @@ function updateInfo(){
 
 function calcTotal(){
   const w=T[lang].tot;
-  if(!curSvc){setTxt('orderCost',w+': 0 IQD ($0.00)');return;}
+  if(!curSvc){setTxt('orderCost',w+': $0.00 (0 IQD)');return;}
   const q=Math.max(0,parseFloat(document.getElementById('orderQuantity').value)||0);
   const totalUsd=(q/1000)*(curSvc.rateUsd||0);
   const totalIqd=Math.round(totalUsd*iqdRate);
-  setTxt('orderCost',w+': '+fmtIqd(totalIqd)+' ('+fmtUsd(totalUsd)+')');
+  setTxt('orderCost',w+': '+fmtUsd(totalUsd)+' ('+fmtIqd(totalIqd)+')');
 }
 
 async function syncUser(){
@@ -1032,7 +1032,7 @@ async function submitRefill(){
         updateWalletUI(d.newBalance);
         const addedUsdt=parseFloat(d.creditedAmount||amount)||0;
         const addedIqd=d.creditedIqd!==undefined?Number(d.creditedIqd):Math.round(addedUsdt*iqdRate);
-        m.innerText=t.okRef+' (+'+fmtIqd(addedIqd)+' / +'+fmtUsdt(addedUsdt)+')';
+        m.innerText=t.okRef+' (+'+fmtUsd(addedUsdt)+' / +'+fmtIqd(addedIqd)+')';
       }else{
         m.innerText=t.okRef;
       }
@@ -1091,7 +1091,7 @@ async function adminAddBalance(){
   if(!targetTelegramId||!amountIqd)return alert('Enter User ID and IQD amount');
   const r=await fetch('/api/admin/add-balance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({},creds,{targetTelegramId,amountIqd}))});const d=await r.json();
   if(d&&d.success){
-    alert('Added! New Balance: '+fmtIqd(d.newBalanceIqd)+' ('+fmtUsdt(d.newBalance)+')');
+    alert('Added! New Balance: '+fmtUsd(d.newBalance)+' ('+fmtIqd(d.newBalanceIqd)+')');
     syncUser();
   }else alert('Failed');
 }
