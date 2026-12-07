@@ -1,6 +1,12 @@
 let mongoose;
 try { mongoose = require('mongoose'); } catch (_) {}
 
+const DEFAULT_WALLETS = {
+  usdt: 'TFNmJNgXNy8DUFUTqLGARuJJbA9dUgeyCS',
+  ltc: 'LTLXQsQnNkgNisMmkFitFPxjU9iEE6AHUC',
+  ton: 'UQA_Yhit1_XQi0Q8SdLL9tss4F7Vkkxi3M_wNm5BliZEqeZ1'
+};
+
 let models = null;
 async function connectDB() {
   const uri = (process.env.MONGO_URI || '').trim();
@@ -20,10 +26,10 @@ async function connectDB() {
         key: { type: String, unique: true },
         profitPercentage: { type: Number, default: 40 },
         iqdRate: { type: Number, default: 1700 },
-        qicard: { type: String, default: '0000000000' },
-        usdt: { type: String, default: '' },
-        ton: { type: String, default: '' },
-        ltc: { type: String, default: '' },
+        qicard: { type: String, default: '' },
+        usdt: { type: String, default: DEFAULT_WALLETS.usdt },
+        ton: { type: String, default: DEFAULT_WALLETS.ton },
+        ltc: { type: String, default: DEFAULT_WALLETS.ltc },
         botToken: { type: String, default: '' },
         adminChatId: { type: String, default: '' },
         approvalMode: { type: String, default: 'auto' }
@@ -55,6 +61,17 @@ async function connectDB() {
   return models;
 }
 
+function resolveWallets(settings) {
+  const s = settings || {};
+  const validAddr = (v) => v && !String(v).startsWith('TYourAdmin') && String(v).trim().length > 10 ? String(v).trim() : '';
+  return {
+    usdt: validAddr(s.usdt) || validAddr(process.env.USDT_WALLET) || DEFAULT_WALLETS.usdt,
+    ton: validAddr(s.ton) || validAddr(process.env.TON_WALLET) || DEFAULT_WALLETS.ton,
+    ltc: validAddr(s.ltc) || validAddr(process.env.LTC_WALLET) || DEFAULT_WALLETS.ltc,
+    qicard: String(s.qicard || process.env.QICARD_NUMBER || '').trim()
+  };
+}
+
 function getApiKey() {
   return (process.env.KD1S_API_KEY || '').trim();
 }
@@ -78,7 +95,6 @@ async function smmPost(params) {
   }
 }
 
-// پاقژکرنا ناڤان بێی چ ئیمۆجی یان نیشانێن تێکچوویی و ڤەشارتنا سەرچاوەی
 function beautifyText(raw) {
   if (!raw) return '';
   const text = String(raw)
@@ -129,7 +145,7 @@ function getPlatformOrder(text) {
   return 8;
 }
 
-// فلتەر: ب تنێ خزمەتگوزاریێن ژ 5,000 IQD کێمتر، ب تەسەلسول و بێی دووبارەبوون
+// ب تنێ خزمەتگوزاریێن ژ 5,000 IQD کێمتر، ب تەسەلسول و بێی دووبارەبوون
 function filterAndRankServices(rawList, profit, iqdRate) {
   const disabledRegex = /\b(disabled|test\s*service)\b/i;
   const guaranteeRegex = /\b(refill|30\s*d|30\s*day|60\s*d|90\s*d|365\s*d|lifetime|non[\s-]*drop|no\s*drop|guaranteed)\b|ضمان|تعويض|بدون\s*نقص/i;
@@ -145,7 +161,6 @@ function filterAndRankServices(rawList, profit, iqdRate) {
     const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
     const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
 
-    // مەرجێ سەرەکی: هەر خزمەتگوزارییەکا ژ 5,000 دیناران زێدەتر بیت ناهێتە نیشاندان
     if (rateIqd > 5000) continue;
 
     const rawFull = `${s.name || ''} ${s.category || ''}`;
@@ -252,7 +267,6 @@ async function syncUserOrders(db, tid) {
   return { orders, newBalance };
 }
 
-// نرخێ ڕاستەوخۆ یێ کریپتۆ ب دۆلار (TON / GRAM / LTC)
 async function getCryptoUsdPrice(symbol) {
   const sym = String(symbol || '').toUpperCase();
   try {
@@ -283,11 +297,10 @@ async function getCryptoUsdPrice(symbol) {
   return 0;
 }
 
-// ١. پشکنینا ئۆتۆماتیکی یا USDT (TRC20)
 async function verifyUsdtTrc20(txid, expectedWallet) {
   try {
     const cleanWallet = String(expectedWallet || '').trim();
-    if (!cleanWallet || cleanWallet.startsWith('TYourAdmin')) return null;
+    if (!cleanWallet) return null;
     const res = await fetch(`https://apilist.tronscanapi.com/api/transaction-info?hash=${txid}`);
     if (!res.ok) return null;
     const info = await res.json();
@@ -310,7 +323,6 @@ async function verifyUsdtTrc20(txid, expectedWallet) {
   }
 }
 
-// ٢. پشکنینا ئۆتۆماتیکی یا LTC (Litecoin)
 async function verifyLtcTx(txid, expectedWallet) {
   try {
     const cleanWallet = String(expectedWallet || '').trim();
@@ -342,20 +354,17 @@ async function verifyLtcTx(txid, expectedWallet) {
   }
 }
 
-// ٣. پشکنینا ئۆتۆماتیکی یا TON و Gram
 async function verifyTonOrGramTx(rawNote, expectedWallet) {
   try {
     const cleanWallet = String(expectedWallet || '').trim();
     if (!cleanWallet) return null;
 
-    // دەرئینانا Hash یان لینکێ Tonviewer/Tonscan
     const input = String(rawNote || '').trim();
     const urlMatch = input.match(/transaction\/([a-fA-F0-9]{64}|[A-Za-z0-9_-]{43,48})/);
     const hexMatch = input.match(/[a-fA-F0-9]{64}/);
     const txHash = urlMatch ? urlMatch[1] : (hexMatch ? hexMatch[0] : input);
     if (!txHash || txHash.length < 32) return { valid: false, reason: 'Invalid TON/Gram TX Hash' };
 
-    // وەرگرتنا ناونیشانێ خاو یێ جزدانێ Admin دا UQ و EQ هەردوو بگونجن
     let canonicalAdmin = cleanWallet.toLowerCase();
     try {
       const accRes = await fetch(`https://tonapi.io/v2/accounts/${encodeURIComponent(cleanWallet)}`);
@@ -488,13 +497,10 @@ module.exports = async (req, res) => {
       let settings = await db.Settings.findOne({ key: 'main' });
       if (!settings) settings = await db.Settings.create({ key: 'main' });
 
-      // تێکەلکرنا ناونیشانێن جزدانان ژ DB یان Vercel Env
+      const wallets = resolveWallets(settings);
       const mergedSettings = {
         ...settings.toObject(),
-        usdt: (settings.usdt && !settings.usdt.startsWith('TYourAdmin')) ? settings.usdt : (process.env.USDT_WALLET || settings.usdt || ''),
-        ton: settings.ton || process.env.TON_WALLET || '',
-        ltc: settings.ltc || process.env.LTC_WALLET || '',
-        qicard: settings.qicard || process.env.QICARD_NUMBER || ''
+        ...wallets
       };
 
       return res.status(200).json({ success: true, balance: finalBalance, settings: mergedSettings });
@@ -551,7 +557,6 @@ module.exports = async (req, res) => {
       return res.status(200).json(resp);
     }
 
-    // شەحنکرنا ئۆتۆماتیکی ب رێکا USDT / TON / Gram / LTC
     if (path === '/api/refill-request') {
       const { telegramId, username, method, note } = body;
       const m = String(method || '').toUpperCase();
@@ -560,6 +565,7 @@ module.exports = async (req, res) => {
 
       const settings = await db.Settings.findOne({ key: 'main' });
       const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
+      const wallets = resolveWallets(settings);
 
       if (m === 'USDT' || m === 'LTC' || m === 'TON' || m === 'GRAM') {
         if (!note) return res.status(200).json({ success: false, error: 'Please enter TXID / Hash!' });
@@ -574,8 +580,7 @@ module.exports = async (req, res) => {
           uniqueTxKey = `usdt_${txid}`;
           const existing = await db.Refill.findOne({ txid: uniqueTxKey });
           if (existing) return res.status(200).json({ success: false, error: 'TXID already used!' });
-          const usdtWallet = (settings && settings.usdt && !settings.usdt.startsWith('TYourAdmin')) ? settings.usdt : process.env.USDT_WALLET;
-          check = await verifyUsdtTrc20(txid, usdtWallet);
+          check = await verifyUsdtTrc20(txid, wallets.usdt);
         } else if (m === 'LTC') {
           const txMatch = String(note).match(/[a-fA-F0-9]{64}/);
           if (!txMatch) return res.status(200).json({ success: false, error: 'Invalid LTC TXID!' });
@@ -583,11 +588,9 @@ module.exports = async (req, res) => {
           uniqueTxKey = `ltc_${txid}`;
           const existing = await db.Refill.findOne({ txid: uniqueTxKey });
           if (existing) return res.status(200).json({ success: false, error: 'TXID already used!' });
-          const ltcWallet = (settings && settings.ltc) || process.env.LTC_WALLET;
-          check = await verifyLtcTx(txid, ltcWallet);
+          check = await verifyLtcTx(txid, wallets.ltc);
         } else {
-          const tonWallet = (settings && settings.ton) || process.env.TON_WALLET;
-          check = await verifyTonOrGramTx(note, tonWallet);
+          check = await verifyTonOrGramTx(note, wallets.ton);
           if (check && check.valid) {
             uniqueTxKey = `ton_${check.txKey.toLowerCase()}`;
             const existing = await db.Refill.findOne({ txid: uniqueTxKey });
@@ -648,9 +651,9 @@ module.exports = async (req, res) => {
         profitPercentage: body.profitPercentage,
         iqdRate: Number(body.iqdRate) || 1700,
         qicard: body.qicard,
-        usdt: body.usdt,
-        ton: body.ton,
-        ltc: body.ltc,
+        usdt: body.usdt || DEFAULT_WALLETS.usdt,
+        ton: body.ton || DEFAULT_WALLETS.ton,
+        ltc: body.ltc || DEFAULT_WALLETS.ltc,
         botToken: body.botToken,
         adminChatId: body.adminChatId,
         approvalMode: body.approvalMode
