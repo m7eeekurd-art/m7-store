@@ -21,7 +21,9 @@ async function connectDB() {
         profitPercentage: { type: Number, default: 40 },
         iqdRate: { type: Number, default: 1700 },
         qicard: { type: String, default: '0000000000' },
-        usdt: { type: String, default: 'TYourAdminWalletAddressHere...' },
+        usdt: { type: String, default: '' },
+        ton: { type: String, default: '' },
+        ltc: { type: String, default: '' },
         botToken: { type: String, default: '' },
         adminChatId: { type: String, default: '' },
         approvalMode: { type: String, default: 'auto' }
@@ -76,11 +78,10 @@ async function smmPost(params) {
   }
 }
 
-// پاقژکرنا تەمام بێی چ ئیمۆجی یان نیشانێن  و ڕێکخستنا ناڤان ب شێوەیەکێ ڕاقی
+// پاقژکرنا ناڤان بێی چ ئیمۆجی یان نیشانێن تێکچوویی و ڤەشارتنا سەرچاوەی
 function beautifyText(raw) {
   if (!raw) return '';
-  let text = String(raw)
-    // لادانا هەمی ئیمۆجیان ب دروستی (Unicode) و لادانا هەر نیشانەکا 
+  const text = String(raw)
     .replace(/\p{Extended_Pictographic}|\p{Emoji_Presentation}|\uFE0F|\u200D|\uFFFD/gu, '')
     .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
@@ -98,7 +99,6 @@ function beautifyText(raw) {
     .replace(/\s{2,}/g, ' ')
     .trim();
 
-  // دابەشکرن و پاقژکرنا هەر بەشەکێ د ناڤبەرا خالان دا
   const parts = text
     .split('•')
     .map(p => p.replace(/^[\s\-:,.]+|[\s\-:,.]+$/g, '').trim())
@@ -107,7 +107,6 @@ function beautifyText(raw) {
   return parts.join(' • ');
 }
 
-// کلیلێ ناسینێ بۆ لادانا دووبارەیان
 function buildDedupSignature(cleanName, rateIqd) {
   const normalized = cleanName
     .toLowerCase()
@@ -118,7 +117,6 @@ function buildDedupSignature(cleanName, rateIqd) {
   return `${normalized}||${rateIqd}`;
 }
 
-// پۆلێنکرنا پلاتفۆرمان بۆ تەسەلسولەکا ڕێکخستی
 function getPlatformOrder(text) {
   const t = text.toLowerCase();
   if (/instagram|انستغرام|انستقرام|إنستغرام|إنستقرام/.test(t)) return 1;
@@ -131,7 +129,7 @@ function getPlatformOrder(text) {
   return 8;
 }
 
-// هەمی جۆر (ئەرزان و گران، زەمان و بێ زەمان) بێی دووبارەبوون و ب تەسەلسول
+// فلتەر: ب تنێ خزمەتگوزاریێن ژ 5,000 IQD کێمتر، ب تەسەلسول و بێی دووبارەبوون
 function filterAndRankServices(rawList, profit, iqdRate) {
   const disabledRegex = /\b(disabled|test\s*service)\b/i;
   const guaranteeRegex = /\b(refill|30\s*d|30\s*day|60\s*d|90\s*d|365\s*d|lifetime|non[\s-]*drop|no\s*drop|guaranteed)\b|ضمان|تعويض|بدون\s*نقص/i;
@@ -144,21 +142,22 @@ function filterAndRankServices(rawList, profit, iqdRate) {
     const baseRate = parseFloat(s.rate || 0);
     if (!baseRate || baseRate <= 0) continue;
 
+    const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
+    const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
+
+    // مەرجێ سەرەکی: هەر خزمەتگوزارییەکا ژ 5,000 دیناران زێدەتر بیت ناهێتە نیشاندان
+    if (rateIqd > 5000) continue;
+
     const rawFull = `${s.name || ''} ${s.category || ''}`;
     if (disabledRegex.test(rawFull)) continue;
 
     const cleanCat = beautifyText(s.category) || 'General Services';
     let cleanName = beautifyText(s.name);
-    // ئەگەر ناڤ ب تنێ ئیمۆجی بوو، ناڤێ بەشێ وێ ل جهی دانێ دا چ جار ڤالا نەبیت
     if (!cleanName || !/[\p{L}\p{N}]/u.test(cleanName)) {
       cleanName = cleanCat;
     }
     const cleanDesc = beautifyText(s.desc || s.description || '');
 
-    const sellUsd = parseFloat((baseRate * (1 + profit)).toFixed(4));
-    const rateIqd = Math.max(1, Math.round(sellUsd * iqdRate));
-
-    // لادانا دووبارەبوونا هەمان خزمەتگوزاری ب هەمان ناڤ و بها
     const sig = buildDedupSignature(cleanName, rateIqd);
     if (seenSignatures.has(sig)) continue;
     seenSignatures.add(sig);
@@ -185,7 +184,6 @@ function filterAndRankServices(rawList, profit, iqdRate) {
     });
   }
 
-  // تەسەلسول: پلاتفۆرم -> بەش -> ژ ئەرزانترین بۆ گرانترین -> زەمان پێش بێ زەمان د هەمان بهای دا
   filtered.sort((a, b) =>
     (a.platformRank - b.platformRank) ||
     a.category.localeCompare(b.category) ||
@@ -211,7 +209,6 @@ async function sendAlert(db, text) {
   } catch (_) {}
 }
 
-// پشکنینا داواکارییان د سێرڤەری دا و زڤڕاندنا پارەی ب شێوەیێ ئۆتۆماتیکی
 async function syncUserOrders(db, tid) {
   const orders = await db.Order.find({ telegramId: tid }).sort({ createdAt: -1 }).limit(20);
   const apiKey = getApiKey();
@@ -255,7 +252,38 @@ async function syncUserOrders(db, tid) {
   return { orders, newBalance };
 }
 
-// پشکنینا حەواڵا USDT (TRC20) ب شێوەیێ ئۆتۆماتیکی
+// نرخێ ڕاستەوخۆ یێ کریپتۆ ب دۆلار (TON / GRAM / LTC)
+async function getCryptoUsdPrice(symbol) {
+  const sym = String(symbol || '').toUpperCase();
+  try {
+    if (sym === 'LTC' || sym === 'TON') {
+      const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}USDT`);
+      if (r.ok) {
+        const d = await r.json();
+        const p = parseFloat(d && d.price);
+        if (p > 0) return p;
+      }
+    }
+    if (sym === 'GRAM') {
+      const r = await fetch('https://tonapi.io/v2/rates?tokens=GRAM&currencies=usd');
+      if (r.ok) {
+        const d = await r.json();
+        const p = parseFloat(d && d.rates && d.rates.GRAM && d.rates.GRAM.prices && d.rates.GRAM.prices.USD);
+        if (p > 0) return p;
+      }
+    }
+    const cgId = sym === 'LTC' ? 'litecoin' : sym === 'TON' ? 'the-open-network' : 'gram-2';
+    const cg = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${cgId}&vs_currencies=usd`);
+    if (cg.ok) {
+      const d = await cg.json();
+      const p = parseFloat(d && d[cgId] && d[cgId].usd);
+      if (p > 0) return p;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+// ١. پشکنینا ئۆتۆماتیکی یا USDT (TRC20)
 async function verifyUsdtTrc20(txid, expectedWallet) {
   try {
     const cleanWallet = String(expectedWallet || '').trim();
@@ -276,7 +304,106 @@ async function verifyUsdtTrc20(txid, expectedWallet) {
     const decimals = Number(match.decimals || 6);
     const amountUsdt = parseFloat(match.amount_str || '0') / Math.pow(10, decimals);
     if (!amountUsdt || amountUsdt <= 0) return { valid: false, reason: 'Invalid amount' };
-    return { valid: true, amount: parseFloat(amountUsdt.toFixed(4)) };
+    return { valid: true, amountUsd: parseFloat(amountUsdt.toFixed(4)), nativeText: `${amountUsdt} USDT` };
+  } catch (_) {
+    return null;
+  }
+}
+
+// ٢. پشکنینا ئۆتۆماتیکی یا LTC (Litecoin)
+async function verifyLtcTx(txid, expectedWallet) {
+  try {
+    const cleanWallet = String(expectedWallet || '').trim();
+    if (!cleanWallet) return null;
+    const res = await fetch(`https://litecoinspace.org/api/tx/${txid}`);
+    if (!res.ok) return { valid: false, reason: 'LTC TXID not found' };
+    const tx = await res.json();
+    if (!tx || !tx.status || !tx.status.confirmed) {
+      return { valid: false, reason: 'LTC transaction not confirmed yet' };
+    }
+
+    const vouts = Array.isArray(tx.vout) ? tx.vout : [];
+    let totalLitoshis = 0;
+    for (const out of vouts) {
+      if (String(out.scriptpubkey_address || '').trim() === cleanWallet) {
+        totalLitoshis += Number(out.value || 0);
+      }
+    }
+    if (totalLitoshis <= 0) return { valid: false, reason: 'LTC wallet mismatch' };
+
+    const amountLtc = totalLitoshis / 1e8;
+    const ltcPrice = await getCryptoUsdPrice('LTC');
+    if (!ltcPrice) return { valid: false, reason: 'Price feed unavailable' };
+
+    const amountUsd = parseFloat((amountLtc * ltcPrice).toFixed(4));
+    return { valid: true, amountUsd, nativeText: `${parseFloat(amountLtc.toFixed(6))} LTC` };
+  } catch (_) {
+    return null;
+  }
+}
+
+// ٣. پشکنینا ئۆتۆماتیکی یا TON و Gram
+async function verifyTonOrGramTx(rawNote, expectedWallet) {
+  try {
+    const cleanWallet = String(expectedWallet || '').trim();
+    if (!cleanWallet) return null;
+
+    // دەرئینانا Hash یان لینکێ Tonviewer/Tonscan
+    const input = String(rawNote || '').trim();
+    const urlMatch = input.match(/transaction\/([a-fA-F0-9]{64}|[A-Za-z0-9_-]{43,48})/);
+    const hexMatch = input.match(/[a-fA-F0-9]{64}/);
+    const txHash = urlMatch ? urlMatch[1] : (hexMatch ? hexMatch[0] : input);
+    if (!txHash || txHash.length < 32) return { valid: false, reason: 'Invalid TON/Gram TX Hash' };
+
+    // وەرگرتنا ناونیشانێ خاو یێ جزدانێ Admin دا UQ و EQ هەردوو بگونجن
+    let canonicalAdmin = cleanWallet.toLowerCase();
+    try {
+      const accRes = await fetch(`https://tonapi.io/v2/accounts/${encodeURIComponent(cleanWallet)}`);
+      if (accRes.ok) {
+        const acc = await accRes.json();
+        if (acc && acc.address) canonicalAdmin = String(acc.address).toLowerCase();
+      }
+    } catch (_) {}
+
+    const evRes = await fetch(`https://tonapi.io/v2/events/${encodeURIComponent(txHash)}`);
+    if (!evRes.ok) return { valid: false, reason: 'TON/Gram transaction not found yet' };
+    const ev = await evRes.json();
+    if (!ev || ev.in_progress) return { valid: false, reason: 'Transaction still pending' };
+
+    const actions = Array.isArray(ev.actions) ? ev.actions : [];
+    for (const act of actions) {
+      if (act.status !== 'ok') continue;
+
+      if (act.type === 'TonTransfer' && act.TonTransfer) {
+        const rec = String((act.TonTransfer.recipient && act.TonTransfer.recipient.address) || '').toLowerCase();
+        if (rec === canonicalAdmin) {
+          const amountTon = Number(act.TonTransfer.amount || 0) / 1e9;
+          if (amountTon > 0) {
+            const tonPrice = await getCryptoUsdPrice('TON');
+            if (!tonPrice) return { valid: false, reason: 'TON price unavailable' };
+            const amountUsd = parseFloat((amountTon * tonPrice).toFixed(4));
+            return { valid: true, txKey: txHash, amountUsd, nativeText: `${parseFloat(amountTon.toFixed(4))} TON` };
+          }
+        }
+      }
+
+      if (act.type === 'JettonTransfer' && act.JettonTransfer) {
+        const rec = String((act.JettonTransfer.recipient && act.JettonTransfer.recipient.address) || '').toLowerCase();
+        const symbol = String((act.JettonTransfer.jetton && act.JettonTransfer.jetton.symbol) || '').toUpperCase();
+        if (rec === canonicalAdmin && symbol === 'GRAM') {
+          const decimals = Number((act.JettonTransfer.jetton && act.JettonTransfer.jetton.decimals) || 9);
+          const amountGram = Number(act.JettonTransfer.amount || 0) / Math.pow(10, decimals);
+          if (amountGram > 0) {
+            const gramPrice = await getCryptoUsdPrice('GRAM');
+            if (!gramPrice) return { valid: false, reason: 'GRAM price unavailable' };
+            const amountUsd = parseFloat((amountGram * gramPrice).toFixed(4));
+            return { valid: true, txKey: txHash, amountUsd, nativeText: `${parseFloat(amountGram.toFixed(2))} GRAM` };
+          }
+        }
+      }
+    }
+
+    return { valid: false, reason: 'Wallet or coin (TON/GRAM) mismatch' };
   } catch (_) {
     return null;
   }
@@ -360,7 +487,17 @@ module.exports = async (req, res) => {
 
       let settings = await db.Settings.findOne({ key: 'main' });
       if (!settings) settings = await db.Settings.create({ key: 'main' });
-      return res.status(200).json({ success: true, balance: finalBalance, settings });
+
+      // تێکەلکرنا ناونیشانێن جزدانان ژ DB یان Vercel Env
+      const mergedSettings = {
+        ...settings.toObject(),
+        usdt: (settings.usdt && !settings.usdt.startsWith('TYourAdmin')) ? settings.usdt : (process.env.USDT_WALLET || settings.usdt || ''),
+        ton: settings.ton || process.env.TON_WALLET || '',
+        ltc: settings.ltc || process.env.LTC_WALLET || '',
+        qicard: settings.qicard || process.env.QICARD_NUMBER || ''
+      };
+
+      return res.status(200).json({ success: true, balance: finalBalance, settings: mergedSettings });
     }
 
     if (path === '/api/order') {
@@ -414,36 +551,64 @@ module.exports = async (req, res) => {
       return res.status(200).json(resp);
     }
 
+    // شەحنکرنا ئۆتۆماتیکی ب رێکا USDT / TON / Gram / LTC
     if (path === '/api/refill-request') {
-      const { telegramId, username, method, amount, note } = body;
+      const { telegramId, username, method, note } = body;
+      const m = String(method || '').toUpperCase();
       const uTag = username ? `@${username}` : 'No Username';
       const uIdStr = telegramId || 'Unknown ID';
 
-      if (method === 'USDT' && note) {
-        const txMatch = String(note).match(/[a-fA-F0-9]{64}/);
-        if (txMatch) {
+      const settings = await db.Settings.findOne({ key: 'main' });
+      const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
+
+      if (m === 'USDT' || m === 'LTC' || m === 'TON' || m === 'GRAM') {
+        if (!note) return res.status(200).json({ success: false, error: 'Please enter TXID / Hash!' });
+
+        let uniqueTxKey = '';
+        let check = null;
+
+        if (m === 'USDT') {
+          const txMatch = String(note).match(/[a-fA-F0-9]{64}/);
+          if (!txMatch) return res.status(200).json({ success: false, error: 'Invalid USDT TXID!' });
           const txid = txMatch[0].toLowerCase();
-          const existing = await db.Refill.findOne({ txid });
-          if (existing) {
-            return res.status(200).json({ success: false, error: 'TXID already used!' });
-          }
-          const settings = await db.Settings.findOne({ key: 'main' });
-          const iqdRate = (settings && settings.iqdRate) ? settings.iqdRate : 1700;
-          const check = await verifyUsdtTrc20(txid, settings && settings.usdt);
+          uniqueTxKey = `usdt_${txid}`;
+          const existing = await db.Refill.findOne({ txid: uniqueTxKey });
+          if (existing) return res.status(200).json({ success: false, error: 'TXID already used!' });
+          const usdtWallet = (settings && settings.usdt && !settings.usdt.startsWith('TYourAdmin')) ? settings.usdt : process.env.USDT_WALLET;
+          check = await verifyUsdtTrc20(txid, usdtWallet);
+        } else if (m === 'LTC') {
+          const txMatch = String(note).match(/[a-fA-F0-9]{64}/);
+          if (!txMatch) return res.status(200).json({ success: false, error: 'Invalid LTC TXID!' });
+          const txid = txMatch[0].toLowerCase();
+          uniqueTxKey = `ltc_${txid}`;
+          const existing = await db.Refill.findOne({ txid: uniqueTxKey });
+          if (existing) return res.status(200).json({ success: false, error: 'TXID already used!' });
+          const ltcWallet = (settings && settings.ltc) || process.env.LTC_WALLET;
+          check = await verifyLtcTx(txid, ltcWallet);
+        } else {
+          const tonWallet = (settings && settings.ton) || process.env.TON_WALLET;
+          check = await verifyTonOrGramTx(note, tonWallet);
           if (check && check.valid) {
-            const user = await db.User.findOne({ telegramId });
-            if (user) {
-              const creditedAmount = parseFloat(check.amount.toFixed(4));
-              const creditedIqd = Math.round(creditedAmount * iqdRate);
-              user.balance = parseFloat((user.balance + creditedAmount).toFixed(4));
-              await user.save();
-              await db.Refill.create({ telegramId, username, method, amount: creditedAmount, note, txid, status: 'Approved' });
-              await sendAlert(db, `✅ <b>شەحنکرنا ئۆتۆماتیکی USDT!</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n🪙 <b>USDT یێ گەهشتی:</b> ${creditedAmount} USDT\n💵 <b>ب دیناری (×${iqdRate}):</b> ${creditedIqd.toLocaleString()} IQD\n🔗 <b>TXID:</b> <code>${txid}</code>`);
-              return res.status(200).json({ success: true, autoCredited: true, creditedAmount, newBalance: user.balance });
-            }
+            uniqueTxKey = `ton_${check.txKey.toLowerCase()}`;
+            const existing = await db.Refill.findOne({ txid: uniqueTxKey });
+            if (existing) return res.status(200).json({ success: false, error: 'Transaction already used!' });
           }
         }
-        return res.status(200).json({ success: false, error: 'Invalid or unconfirmed TXID!' });
+
+        if (check && check.valid && check.amountUsd > 0) {
+          const user = await db.User.findOne({ telegramId });
+          if (user) {
+            const creditedAmount = parseFloat(check.amountUsd.toFixed(4));
+            const creditedIqd = Math.round(creditedAmount * iqdRate);
+            user.balance = parseFloat((user.balance + creditedAmount).toFixed(4));
+            await user.save();
+
+            await db.Refill.create({ telegramId, username, method: m, amount: creditedAmount, note, txid: uniqueTxKey, status: 'Approved' });
+            await sendAlert(db, `✅ <b>شەحنکرنا ئۆتۆماتیکی (${m})!</b>\n👤 <b>ناڤ:</b> ${uTag}\n🆔 <b>ئایدی:</b> <code>${uIdStr}</code>\n🪙 <b>کوژمێ گەهشتی:</b> ${check.nativeText} ($${creditedAmount})\n💵 <b>ب دیناری (×${iqdRate}):</b> ${creditedIqd.toLocaleString()} IQD\n🔗 <b>TX:</b> <code>${uniqueTxKey}</code>`);
+            return res.status(200).json({ success: true, autoCredited: true, creditedAmount, creditedIqd, newBalance: user.balance });
+          }
+        }
+        return res.status(200).json({ success: false, error: (check && check.reason) || 'Transaction not confirmed or invalid!' });
       }
 
       return res.status(200).json({ success: true });
@@ -484,6 +649,8 @@ module.exports = async (req, res) => {
         iqdRate: Number(body.iqdRate) || 1700,
         qicard: body.qicard,
         usdt: body.usdt,
+        ton: body.ton,
+        ltc: body.ltc,
         botToken: body.botToken,
         adminChatId: body.adminChatId,
         approvalMode: body.approvalMode
