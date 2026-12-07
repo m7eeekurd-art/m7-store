@@ -1,4 +1,12 @@
 let allServices=[],curPlat='Instagram',curType='all',curSvc=null,userBalUsd=0,iqdRate=1700,creds={username:'',password:''};
+let curRefillMethod='USDT';
+
+const WALLETS={
+  usdt:'TFNmJNgXNy8DUFUTqLGARuJJbA9dUgeyCS',
+  ton:'UQA_Yhit1_XQi0Q8SdLL9tss4F7Vkkxi3M_wNm5BliZEqeZ1',
+  ltc:'LTLXQsQnNkgNisMmkFitFPxjU9iEE6AHUC'
+};
+
 let lang='ar';
 try{
   const saved=localStorage.getItem('m7_lang');
@@ -47,13 +55,88 @@ function updateWalletUI(usdVal){
   setTxt('userBalanceUsdt',fmtUsdt(userBalUsd));
   const rateFmt=Math.round(iqdRate).toLocaleString('en-US');
   setTxt('ratePillUsdt','= '+rateFmt+' IQD');
-  setTxt('ratePillIqdLabel',rateFmt+' IQD (QiCard / FIB)');
+  setTxt('ratePillIqdLabel',rateFmt+' IQD (QiCard / Mastercard)');
 }
 
 const T={
-  ar:{lang:"العربية",dir:"rtl",bal:"محفظتك",ord:"طلب جديد ⚡",ref:"شحن رصيد 💳",his:"سجلاتي 🕒",selP:"اختر المنصة:",selT:"اختر نوع الخدمة:",srch:"🔍 ابحث باسم الخدمة أو الرقم...",cat:"القسم:",loadCat:"جاري التحميل...",loadSvc:"جاري التحميل...",oTit:"إنشاء طلب جديد",oSub:"اختر الخدمة واكتب الرابط الخاص بك",svc:"الخدمة:",lnk:"الرابط:",lnkPh:"ضع الرابط هنا \u200Ehttps://...\u200E",qty:"الكمية:",st:"البدء",stV:"فوري (0 - 15 د)",delLbl:"سرعة الوصول / التأخير:",delFast:"سريع • بدون تأخير",delMed:"متوسط • 1 - 6 ساعات",delSlow:"يتأخر قليلاً • جودة حقيقية / تدريجي",wr:"الضمان",yes:"متوفر",noW:"بدون ضمان",mm:"الحد الأدنى / الأقصى",tot:"الإجمالي",sub:"تأكيد الطلب ⚡",rTit:"شحن رصيد الحساب 💳",rSub:"اختر طريقة الدفع المناسبة لشحن رصيدك",rateTit:"💡 أسعار الشحن المعتمدة:",chatSup:"💬 مراسلة الدعم",manHint:"اضغط أدناه لمراسلة الدعم برسالة جاهزة لطلب رقم التحويل، وبعد التحويل أرسل صورة الإيصال ليتم شحن رصيدك يدوياً:",manBtn:"💬 طلب الرقم عبر تيليجرام (@M7support)",cpy:"📋 نسخ",pay:"طريقة الدفع:",rAmt:"مبلغ الشحن (USDT):",note:"رمز العملية (TXID):",notePh:"الصق رمز التحويل (TXID) للتحقق التلقائي...",rBtn:"إرسال طلب الشحن 🚀",hEmp:"سجل الطلبات فارغ",hSub:"الطلبات التي تقوم بتثبيتها ستظهر هنا",tAll:"الكل",tFol:"متابعين",tLik:"لايكات",tViw:"مشاهدات",tCom:"تعليقات",pIg:"إنستغرام",pTt:"تيك توك",pTg:"تيليجرام",pYt:"يوتيوب",pFb:"فيسبوك",pSc:"سناب شات",pTw:"تويتر / X",pWa:"واتساب",pAl:"الكل / عام",errFill:"يرجى إدخال الرابط واختيار الخدمة!",okPend:"⏳ بانتظار الموافقة",okOrd:"✅ تم تنفيذ الطلب #",errFail:"فشل تنفيذ الطلب",errConn:"خطأ في الاتصال",okRef:"✅ تم الشحن بنجاح!",errRef:"❌ رمز العملية غير صحيح أو مستخدم مسبقاً",stProg:"قيد التنفيذ",stPend:"بانتظار الموافقة",stDone:"مكتمل",stRef:"مسترجع ↩️"},
-  en:{lang:"English",dir:"ltr",bal:"Wallet",ord:"New Order ⚡",ref:"Top Up 💳",his:"History 🕒",selP:"Select Platform:",selT:"Service Type:",srch:"🔍 Search service name or ID...",cat:"Category:",loadCat:"Loading...",loadSvc:"Loading...",oTit:"Create New Order",oSub:"Select a service and enter your link",svc:"Service:",lnk:"Link:",lnkPh:"Paste link here https://...",qty:"Quantity:",st:"Start",stV:"Instant (0 - 15m)",delLbl:"Delivery / Delay:",delFast:"Fast • No Delay",delMed:"Moderate • 1 - 6 Hours",delSlow:"Slight Delay • Real / Gradual",wr:"Guarantee",yes:"Available",noW:"No Refill",mm:"Min / Max",tot:"Total",sub:"Submit Order ⚡",rTit:"Top Up Balance 💳",rSub:"Choose your preferred payment method to top up",rateTit:"💡 Official Top-Up Rates:",chatSup:"💬 Message Support",manHint:"Tap below to message support with a ready request for the transfer number, then send your receipt for manual top-up:",manBtn:"💬 Request Number via Telegram (@M7support)",cpy:"📋 Copy",pay:"Payment Method:",rAmt:"Amount (USDT):",note:"Transaction Hash (TXID):",notePh:"Paste transaction hash (TXID) for auto credit...",rBtn:"Send Top-Up Request 🚀",hEmp:"Order history is empty",hSub:"Your submitted orders will appear here",tAll:"All",tFol:"Followers",tLik:"Likes",tViw:"Views",tCom:"Comments",pIg:"Instagram",pTt:"TikTok",pTg:"Telegram",pYt:"YouTube",pFb:"Facebook",pSc:"Snapchat",pTw:"Twitter / X",pWa:"WhatsApp",pAl:"All / General",errFill:"Please enter link and select a service!",okPend:"⏳ Pending Approval",okOrd:"✅ Order #",errFail:"Order Failed",errConn:"Connection Error",okRef:"✅ Top-Up Credited!",errRef:"❌ Invalid or already used TXID",stProg:"In Progress",stPend:"Pending Approval",stDone:"Completed",stRef:"Refunded ↩️"},
-  ku_b:{lang:"کوردی (بادینی)",dir:"rtl",bal:"چزدانا تە",ord:"داواکارییا نوو ⚡",ref:"پڕکرنا باڵانسی 💳",his:"تۆمارێن من 🕒",selP:"پلاتفۆرمی هەلبژێرە:",selT:"جۆرێ خزمەتگوزاریێ:",srch:"🔍 ل ناڤ یان ژمارا خزمەتگوزاریێ بگەڕێ...",cat:"بەش:",loadCat:"بارکرن...",loadSvc:"بارکرن...",oTit:"داواکارییەکا نوو چێکە",oSub:"خزمەتگوزاریێ هەلبژێرە و لینکی بنڤیسە",svc:"خزمەتگوزاری:",lnk:"لینک:",lnkPh:"لینکی ل ڤێرێ دانێ \u200Ehttps://...\u200E",qty:"چەنداتی:",st:"دەستپێکرن",stV:"ئێکسەر (0 - 15 خولەک)",delLbl:"گەهشتن و تەخیربوون:",delFast:"بلەز • بێ تەخیربوون",delMed:"ناڤنجی • د 1 - 6 دەمژمێران دا",delSlow:"تەخیر دبیت • کوالێتی ڕاستەقینە / هێدی",wr:"گەرەنتی",yes:"هەیە",noW:"بێ گەرەنتی",mm:"کێمترین / زۆرترین",tot:"کۆمێ گشتی",sub:"پشتڕاستکرنا داواکاریێ ⚡",rTit:"پڕکرنا باڵانسێ چزدانێ 💳",rSub:"ڕێکا پارەدانێ یا گونجای هەلبژێرە بۆ پڕکرنا چزدانێ",rateTit:"💡 نرخێن فەرمی یێن شەحنکرنێ:",chatSup:"💬 نامە بۆ دەعمی",manHint:"ل خوارێ کلیک بکە دا ب ڕیسالەکا حازر ژمارا حەوالێ ژ دەعمی بخوازی، و پشتی فرێکرنێ وێنێ پسوولێ بنێرە دا باڵانسێ تە بهێتە شەحنکرن:",manBtn:"💬 داخوازکرنا ژمارێ د تێلیگرامی دا (@M7support)",cpy:"📋 کۆپی",pay:"ڕێکا پارەدانێ:",rAmt:"بڕێ پڕکرنێ (USDT):",note:"کۆدێ پرۆسێ (TXID):",notePh:"کۆدێ حەوالێ (TXID) ل ڤێرێ دانێ بۆ شەحنکرنا ئۆتۆماتیکی...",rBtn:"هنارتنا داواکارییا پڕکرنێ 🚀",hEmp:"تۆمارا داواکارییان یا ڤالایە",hSub:"داواکاریێن تە ل ڤێرێ دێ دیار بن",tAll:"هەمی",tFol:"فۆڵۆوەرز",tLik:"لایک",tViw:"بینین",tCom:"کۆمێنت",pIg:"ئینستاگرام",pTt:"تیک تۆک",pTg:"تێلیگرام",pYt:"یوتیوب",pFb:"فەیسبووک",pSc:"سناب چات",pTw:"تویتەر / X",pWa:"واتساب",pAl:"هەمی / گشتی",errFill:"هیڤیدارین لینکی بنڤیسە و خزمەتگوزاریێ هەلبژێرە!",okPend:"⏳ ل هیڤییا ڕەزامەندیێ یە",okOrd:"✅ داواکاری هاتە هنارتن #",errFail:"داواکاری سەرنەکەفت",errConn:"خەلەتی د پەیوەندیێ دا",okRef:"✅ چزدانا تە ب سەرکەفتی هاتە شەحنکرن!",errRef:"❌ کۆدێ TXID خەلەتە یان بەری نوکە هاتییە بکارئینان",stProg:"د قۆناغا جێبەجێکرنێ دایە",stPend:"ل هیڤییا ڕەزامەندیێ یە",stDone:"ب دووماهیک هات",stRef:"پارە زڤڕی ↩️"}
+  ar:{
+    lang:"العربية",dir:"rtl",bal:"محفظتك",ord:"طلب جديد ⚡",ref:"شحن رصيد 💳",his:"سجلاتي 🕒",
+    selP:"اختر المنصة:",selT:"اختر نوع الخدمة:",srch:"🔍 ابحث باسم الخدمة أو الرقم...",
+    cat:"القسم:",loadCat:"جاري التحميل...",loadSvc:"جاري التحميل...",
+    oTit:"إنشاء طلب جديد",oSub:"اختر الخدمة واكتب الرابط الخاص بك",svc:"الخدمة:",
+    lnk:"الرابط:",lnkPh:"ضع الرابط هنا \u200Ehttps://...\u200E",qty:"الكمية:",
+    st:"البدء",stV:"فوري (0 - 15 د)",delLbl:"سرعة الوصول / التأخير:",
+    delFast:"سريع • بدون تأخير",delMed:"متوسط • 1 - 6 ساعات",delSlow:"يتأخر قليلاً • جودة حقيقية / تدريجي",
+    wr:"الضمان",yes:"متوفر",noW:"بدون ضمان",mm:"الحد الأدنى / الأقصى",tot:"الإجمالي",sub:"تأكيد الطلب ⚡",
+    rTit:"شحن رصيد الحساب 💳",rSub:"اختر طريقة الشحن من الخيارات أدناه",
+    badgeAuto:"تلقائي ⚡",badgeMan:"خاص 💬",rateTit:"💡 أسعار الشحن المعتمدة:",
+    hintUsdt:"أرسل أي مبلغ USDT (شبكة TRC20) إلى العنوان أعلاه ثم الصق رمز العملية (TXID) ليتم شحن رصيدك تلقائياً خلال ثوانٍ.",
+    hintTon:"أرسل عملة TON أو Gram إلى العنوان أعلاه ثم الصق رمز العملية (TX Hash أو رابط Tonviewer) ليتم تحويلها وإضافة رصيدك تلقائياً.",
+    hintLtc:"أرسل عملة LTC (Litecoin) إلى العنوان أعلاه ثم الصق رمز العملية (TXID) ليتم تحويلها وإضافة رصيدك تلقائياً.",
+    chatSup:"💬 مراسلة الدعم",
+    manHint:"اضغط أدناه لمراسلة الدعم في الخاص برسالة جاهزة لطلب رقم التحويل عبر QiCard أو Mastercard، وبعد التحويل أرسل صورة الإيصال ليتم شحن رصيدك فوراً:",
+    manBtn:"💬 طلب رقم التحويل عبر الخاص (@M7support)",
+    cpy:"📋 نسخ",note:"رمز العملية (TXID / Hash):",notePh:"الصق رمز التحويل (TXID / Hash) للتحقق التلقائي...",rBtn:"تحقق وشحن تلقائي 🚀",
+    hEmp:"سجل الطلبات فارغ",hSub:"الطلبات التي تقوم بتثبيتها ستظهر هنا",
+    tAll:"الكل",tFol:"متابعين",tLik:"لايكات",tViw:"مشاهدات",tCom:"تعليقات",
+    pIg:"إنستغرام",pTt:"تيك توك",pTg:"تيليجرام",pYt:"يوتيوب",pFb:"فيسبوك",pSc:"سناب شات",pTw:"تويتر / X",pWa:"واتساب",pAl:"الكل / عام",
+    errFill:"يرجى إدخال الرابط واختيار الخدمة!",okPend:"⏳ بانتظار الموافقة",okOrd:"✅ تم تنفيذ الطلب #",
+    errFail:"فشل تنفيذ الطلب",errConn:"خطأ في الاتصال",okRef:"✅ تم الشحن بنجاح!",
+    errRef:"❌ رمز العملية غير صحيح أو لم يتأكد بعد",
+    stProg:"قيد التنفيذ",stPend:"بانتظار الموافقة",stDone:"مكتمل",stRef:"مسترجع ↩️"
+  },
+  en:{
+    lang:"English",dir:"ltr",bal:"Wallet",ord:"New Order ⚡",ref:"Top Up 💳",his:"History 🕒",
+    selP:"Select Platform:",selT:"Service Type:",srch:"🔍 Search service name or ID...",
+    cat:"Category:",loadCat:"Loading...",loadSvc:"Loading...",
+    oTit:"Create New Order",oSub:"Select a service and enter your link",svc:"Service:",
+    lnk:"Link:",lnkPh:"Paste link here https://...",qty:"Quantity:",
+    st:"Start",stV:"Instant (0 - 15m)",delLbl:"Delivery / Delay:",
+    delFast:"Fast • No Delay",delMed:"Moderate • 1 - 6 Hours",delSlow:"Slight Delay • Real / Gradual",
+    wr:"Guarantee",yes:"Available",noW:"No Refill",mm:"Min / Max",tot:"Total",sub:"Submit Order ⚡",
+    rTit:"Top Up Balance 💳",rSub:"Select a payment method from the tabs below",
+    badgeAuto:"Auto ⚡",badgeMan:"DM 💬",rateTit:"💡 Official Top-Up Rates:",
+    hintUsdt:"Send any amount of USDT (TRC20) to the address above, then paste your TXID to credit your balance automatically.",
+    hintTon:"Send TON or Gram to the address above, then paste your TX Hash or Tonviewer link for instant auto conversion & credit.",
+    hintLtc:"Send LTC (Litecoin) to the address above, then paste your TXID for instant auto conversion & credit.",
+    chatSup:"💬 Message Support",
+    manHint:"Tap below to message support in DM with a ready request for QiCard or Mastercard transfer details, then send your receipt for instant top-up:",
+    manBtn:"💬 Request Transfer Number in DM (@M7support)",
+    cpy:"📋 Copy",note:"Transaction Hash (TXID / Hash):",notePh:"Paste transaction hash (TXID / Hash) for auto credit...",rBtn:"Verify & Top Up 🚀",
+    hEmp:"Order history is empty",hSub:"Your submitted orders will appear here",
+    tAll:"All",tFol:"Followers",tLik:"Likes",tViw:"Views",tCom:"Comments",
+    pIg:"Instagram",pTt:"TikTok",pTg:"Telegram",pYt:"YouTube",pFb:"Facebook",pSc:"Snapchat",pTw:"Twitter / X",pWa:"WhatsApp",pAl:"All / General",
+    errFill:"Please enter link and select a service!",okPend:"⏳ Pending Approval",okOrd:"✅ Order #",
+    errFail:"Order Failed",errConn:"Connection Error",okRef:"✅ Top-Up Credited!",
+    errRef:"❌ Invalid or unconfirmed transaction hash",
+    stProg:"In Progress",stPend:"Pending Approval",stDone:"Completed",stRef:"Refunded ↩️"
+  },
+  ku_b:{
+    lang:"کوردی (بادینی)",dir:"rtl",bal:"چزدانا تە",ord:"داواکارییا نوو ⚡",ref:"پڕکرنا باڵانسی 💳",his:"تۆمارێن من 🕒",
+    selP:"پلاتفۆرمی هەلبژێرە:",selT:"جۆرێ خزمەتگوزاریێ:",srch:"🔍 ل ناڤ یان ژمارا خزمەتگوزاریێ بگەڕێ...",
+    cat:"بەش:",loadCat:"بارکرن...",loadSvc:"بارکرن...",
+    oTit:"داواکارییەکا نوو چێکە",oSub:"خزمەتگوزاریێ هەلبژێرە و لینکی بنڤیسە",svc:"خزمەتگوزاری:",
+    lnk:"لینک:",lnkPh:"لینکی ل ڤێرێ دانێ \u200Ehttps://...\u200E",qty:"چەنداتی:",
+    st:"دەستپێکرن",stV:"ئێکسەر (0 - 15 خولەک)",delLbl:"گەهشتن و تەخیربوون:",
+    delFast:"بلەز • بێ تەخیربوون",delMed:"ناڤنجی • د 1 - 6 دەمژمێران دا",delSlow:"تەخیر دبیت • کوالێتی ڕاستەقینە / هێدی",
+    wr:"گەرەنتی",yes:"هەیە",noW:"بێ گەرەنتی",mm:"کێمترین / زۆرترین",tot:"کۆمێ گشتی",sub:"پشتڕاستکرنا داواکاریێ ⚡",
+    rTit:"پڕکرنا باڵانسێ چزدانێ 💳",rSub:"ڕێکا شەحنکرنێ ژ ڤان تابێن ل خوارێ هەلبژێرە",
+    badgeAuto:"ئۆتۆماتیکی ⚡",badgeMan:"تایبەت 💬",rateTit:"💡 نرخێن فەرمی یێن شەحنکرنێ:",
+    hintUsdt:"هەر بڕەکێ USDT (تۆڕا TRC20) بۆ ناونیشانێ ل سەری بنێرە و پاشی کۆدێ حەوالێ (TXID) دانێ دا ئێکسەر و ب شێوەیێ ئۆتۆماتیکی باڵانسێ تە بهێتە شەحنکرن.",
+    hintTon:"دراڤێ TON یان Gram بۆ ناونیشانێ ل سەری بنێرە و پاشی کۆدێ حەوالێ (TX Hash یان لینکێ Tonviewer) دانێ دا ب شێوەیێ ئۆتۆماتیکی باڵانسێ تە بهێتە پڕکرن.",
+    hintLtc:"دراڤێ LTC (Litecoin) بۆ ناونیشانێ ل سەری بنێرە و پاشی کۆدێ حەوالێ (TXID) دانێ دا ب شێوەیێ ئۆتۆماتیکی باڵانسێ تە بهێتە پڕکرن.",
+    chatSup:"💬 نامە بۆ دەعمی",
+    manHint:"ل خوارێ کلیک بکە دا د تایبەت دا ب ڕیسالەکا حازر ژمارا حەوالێ ژ دەعمی بخوازی ب ڕێکا QiCard یان Mastercard، و پشتی فرێکرنێ وێنێ پسوولێ بنێرە دا باڵانسێ تە بهێتە شەحنکرن:",
+    manBtn:"💬 داخوازکرنا ژمارێ د تایبەت دا (@M7support)",
+    cpy:"📋 کۆپی",note:"کۆدێ پرۆسێ (TXID / Hash):",notePh:"کۆدێ حەوالێ (TXID / Hash) ل ڤێرێ دانێ بۆ شەحنکرنا ئۆتۆماتیکی...",rBtn:"پشکنین و شەحنکرنا ئۆتۆماتیکی 🚀",
+    hEmp:"تۆمارا داواکارییان یا ڤالایە",hSub:"داواکاریێن تە ل ڤێرێ دێ دیار بن",
+    tAll:"هەمی",tFol:"فۆڵۆوەرز",tLik:"لایک",tViw:"بینین",tCom:"کۆمێنت",
+    pIg:"ئینستاگرام",pTt:"تیک تۆک",pTg:"تێلیگرام",pYt:"یوتیوب",pFb:"فەیسبووک",pSc:"سناب چات",pTw:"تویتەر / X",pWa:"واتساب",pAl:"هەمی / گشتی",
+    errFill:"هیڤیدارین لینکی بنڤیسە و خزمەتگوزاریێ هەلبژێرە!",okPend:"⏳ ل هیڤییا ڕەزامەندیێ یە",okOrd:"✅ داواکاری هاتە هنارتن #",
+    errFail:"داواکاری سەرنەکەفت",errConn:"خەلەتی د پەیوەندیێ دا",okRef:"✅ چزدانا تە ب سەرکەفتی هاتە شەحنکرن!",
+    errRef:"❌ کۆدێ TXID خەلەتە یان هێشتا نەهاتییە پشتڕاستکرن",
+    stProg:"د قۆناغا جێبەجێکرنێ دایە",stPend:"ل هیڤییا ڕەزامەندیێ یە",stDone:"ب دووماهیک هات",stRef:"پارە زڤڕی ↩️"
+  }
 };
 
 const PHRASES=[
@@ -83,12 +166,12 @@ const PHRASES=[
   ["اكثر طلبا","Most Ordered","الأكثر طلباً","زۆرترین داواکاری"],
   ["تعمل علي التحديث الجديد","Working After New Update","تعمل على التحديث الجديد","پشتی ئەپدەیتا نوو کار دکەن"],
   ["يعمل علي التحديث الجديد","Working After New Update","يعمل على التحديث الجديد","پشتی ئەپدەیتا نوو کار دکەن"],
-  ["تعمل علي تحديث جديد","Working After New Update","تعمل على التحديث الجديد","پشتی ئەپدەیتا نوو کار دکەن"],
-  ["يعمل علي تحديث جديد","Working After New Update","يعمل على التحديث الجديد","پشتی ئەپدەیتا نوو کار دکەن"],
+  ["تعمل علي تحديث جديد","Working After New Update","تعمل على تحديث جديد","پشتی ئەپدەیتا نوو کار دکەن"],
+  ["يعمل علي تحديث جديد","Working After New Update","يعمل على تحديث جديد","پشتی ئەپدەیتا نوو کار دکەن"],
   ["تعمل بعد التحديث","Working After Update","تعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["يعمل بعد التحديث","Working After Update","يعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
-  ["تعمل بعد تحديث","Working After Update","تعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
-  ["يعمل بعد تحديث","Working After Update","يعمل بعد التحديث","پشتی ئەپدەیتێ کار دکەن"],
+  ["تعمل بعد تحديث","Working After Update","تعمل بعد تحديث","پشتی ئەپدەیتێ کار دکەن"],
+  ["يعمل بعد تحديث","Working After Update","يعمل بعد تحديث","پشتی ئەپدەیتێ کار دکەن"],
   ["تعمل دائما","Always Working","تعمل دائماً","هەردەم کار دکەت"],
   ["يعمل دائما","Always Working","يعمل دائماً","هەردەم کار دکەت"],
   ["الضمان الذهبي","Golden Guarantee","الضمان الذهبي","گەرەنتییا زێڕین"],
@@ -414,7 +497,7 @@ function translateOne(raw,targetLang){
       continue;
     }
     if(targetLang==='en'&&/[\u0600-\u06FF]/.test(tok))continue;
-    if(targetLang!=='en'&&/[a-zA-Z]{2,}/.test(tok)&&!/^(VIP|USA|UK|UAE|USDT|TRC20|ID|M7|HD|4K|HQ|LQ|MQ|XL|CK|X|\d+[KMB])$/i.test(tok))continue;
+    if(targetLang!=='en'&&/[a-zA-Z]{2,}/.test(tok)&&!/^(VIP|USA|UK|UAE|USDT|TRC20|TON|GRAM|LTC|ID|M7|HD|4K|HQ|LQ|MQ|XL|CK|X|\d+[KMB])$/i.test(tok))continue;
     if(targetLang==='ku_b'&&/[\u0600-\u06FF]/.test(tok)){
       if(/[پچژگڤۆێە]/.test(tok)){out.push(tok);}
       continue;
@@ -541,28 +624,58 @@ function getServiceTiming(svc){
   return{start:startTxt,color,delivery:delTxt,delColor};
 }
 
-function toggleRefillMethod(){
-  const sel=document.getElementById('refillMethod');
-  const isUsdt=sel&&sel.value==='USDT';
-  const usdtBox=document.getElementById('usdtFieldsBox');
+function selectRefillMethod(method){
+  curRefillMethod=method||'USDT';
+  const t=T[lang];
+
+  const tabMap={
+    USDT:'tabPayUsdt',
+    TON:'tabPayTon',
+    LTC:'tabPayLtc',
+    QiCard:'tabPayCard'
+  };
+  Object.keys(tabMap).forEach(k=>{
+    const el=document.getElementById(tabMap[k]);
+    if(el)el.classList.toggle('active',k===curRefillMethod);
+  });
+
+  const cryptoBox=document.getElementById('cryptoRefillBox');
   const manBox=document.getElementById('manualSupportBox');
   const msg=document.getElementById('refillMsg');
-  if(usdtBox)usdtBox.style.display=isUsdt?'block':'none';
-  if(manBox)manBox.style.display=isUsdt?'none':'block';
   if(msg)msg.innerText='';
+
+  if(curRefillMethod==='QiCard'){
+    if(cryptoBox)cryptoBox.style.display='none';
+    if(manBox)manBox.style.display='block';
+    return;
+  }
+
+  if(cryptoBox)cryptoBox.style.display='block';
+  if(manBox)manBox.style.display='none';
+
+  if(curRefillMethod==='USDT'){
+    setTxt('cryptoWalletTitle','USDT (TRC20)');
+    setTxt('displayCryptoWallet',WALLETS.usdt);
+    setTxt('cryptoAutoHint',t.hintUsdt);
+  }else if(curRefillMethod==='TON'){
+    setTxt('cryptoWalletTitle','TON / Gram (TON Network)');
+    setTxt('displayCryptoWallet',WALLETS.ton);
+    setTxt('cryptoAutoHint',t.hintTon);
+  }else if(curRefillMethod==='LTC'){
+    setTxt('cryptoWalletTitle','LTC (Litecoin)');
+    setTxt('displayCryptoWallet',WALLETS.ltc);
+    setTxt('cryptoAutoHint',t.hintLtc);
+  }
 }
 
 function openSupportChat(){
-  const sel=document.getElementById('refillMethod');
-  let method=sel?sel.value:'QiCard';
-  if(method!=='QiCard'&&method!=='FIB')method='QiCard';
   let text='';
   if(lang==='ar'){
-    text=`مرحباً، أريد شحن رصيدي عبر ${method}، ممكن ترسل لي الرقم للتحويل؟`;
+    text='مرحباً، أريد شحن رصيدي عبر QiCard أو Mastercard، ممكن ترسل لي رقم التحويل؟';
   }else if(lang==='ku_b'){
-    text=`سلاڤ، من دڤێت باڵانسێ خۆ ب ڕێکا ${method} شەحن بکەم، زەحمەت نەبیت ژمارێ بنێرە دا پارەی فرێکەم.`;
+    text='سلاڤ، من دڤێت باڵانسێ خۆ ب ڕێکا QiCard یان Mastercard شەحن بکەم، زەحمەت نەبیت ژمارێ بنێرە دا پارەی فرێکەم.';
   }else{
-    text=`Hello, I want to top up my balance via ${method}. Please send me the number to transfer.`;
+    text='Hello, I want to top up my balance via QiCard or Mastercard. Please send me the transfer details.';
   }
   const url='https://t.me/M7support?text='+encodeURIComponent(text);
   if(tg&&typeof tg.openTelegramLink==='function'){
@@ -600,12 +713,14 @@ function setLang(l){
   setTxt('submitBtnText',t.sub);
   setTxt('txtRefillTitle',t.rTit);
   setTxt('txtRefillSub',t.rSub);
+  setTxt('badgeAuto1',t.badgeAuto);
+  setTxt('badgeAuto2',t.badgeAuto);
+  setTxt('badgeAuto3',t.badgeAuto);
+  setTxt('badgeManual',t.badgeMan);
   setTxt('txtRateNoteTitle',t.rateTit);
   setTxt('txtChatSupportTop',t.chatSup);
   setTxt('txtManualHint',t.manHint);
   setTxt('txtManualSupportBtn',t.manBtn);
-  setTxt('txtPayMethodLabel',t.pay);
-  setTxt('txtRefillLabel',t.rAmt);
   setTxt('txtRefillNoteLabel',t.note);
   const rn=document.getElementById('refillNote');if(rn)rn.placeholder=t.notePh;
   setTxt('txtRefillBtn',t.rBtn);
@@ -616,7 +731,7 @@ function setLang(l){
   setTxt('pYoutube',t.pYt);setTxt('pFacebook',t.pFb);setTxt('pSnapchat',t.pSc);
   setTxt('pTwitter',t.pTw);setTxt('pWhatsapp',t.pWa);setTxt('pAll',t.pAl);
   updateWalletUI(userBalUsd);
-  toggleRefillMethod();
+  selectRefillMethod(curRefillMethod);
   renderPills();
   if(allServices.length)renderCats();
   else{setOpt(document.getElementById('categorySelect'),t.loadCat);setOpt(document.getElementById('serviceSelect'),t.loadSvc);updateInfo();}
@@ -647,7 +762,7 @@ function switchTab(t){
   document.getElementById('refillSection').style.display=t==='refill'?'block':'none';
   document.getElementById('historySection').style.display=t==='history'?'block':'none';
   if(t==='order')document.getElementById('btnNewOrder').classList.add('active');
-  if(t==='refill'){document.getElementById('btnRefill').classList.add('active');toggleRefillMethod();}
+  if(t==='refill'){document.getElementById('btnRefill').classList.add('active');selectRefillMethod(curRefillMethod);}
   if(t==='history'){document.getElementById('btnHistory').classList.add('active');loadHistory();}
 }
 
@@ -700,7 +815,6 @@ function detectTypeFromStr(raw){
   return bestTp;
 }
 
-// پشکنینا ناڤێ خزمەتگوزاریێ بخۆ بەری ناڤێ بەشێ سەرەکی
 function detType(c,n){
   return detectTypeFromStr(n)||detectTypeFromStr(c)||'other';
 }
@@ -738,10 +852,12 @@ function mapServices(rawList){
     const cat=String(s.category||'General');
     const name=String(s.name||'');
     const rateUsd=parseFloat(s.rate||0);
+    const rateIqd=s.rateIqd?Number(s.rateIqd):Math.max(1,Math.round(rateUsd*iqdRate));
     return Object.assign({},s,{
       cleanCat:cat,
       cleanName:name,
       rateUsd,
+      rateIqd,
       priority:Number(s.priority||99),
       trCat:{en:translateOne(cat,'en'),ar:translateOne(cat,'ar'),ku_b:translateOne(cat,'ku_b')},
       trName:{en:translateOne(name,'en'),ar:translateOne(name,'ar'),ku_b:translateOne(name,'ku_b')},
@@ -752,7 +868,7 @@ function mapServices(rawList){
 }
 
 try{
-  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v4')||'null');
+  const cachedSvcs=JSON.parse(localStorage.getItem('m7_svcs_dfp_v5')||'null');
   if(Array.isArray(cachedSvcs)&&cachedSvcs.length)allServices=mapServices(cachedSvcs);
 }catch(e){}
 
@@ -763,7 +879,7 @@ async function fetchServices(){
     try{data=JSON.parse(txt);}catch(e){if(!allServices.length){setOpt(cEl,'API Error');setOpt(sEl,'API Error');}return;}
     if(!data||!data.success||!Array.isArray(data.services)){if(!allServices.length){const e=(data&&data.error)||'Failed';setOpt(cEl,e);setOpt(sEl,e);}return;}
     if(data.iqdRate){iqdRate=Number(data.iqdRate)||1700;updateWalletUI(userBalUsd);}
-    try{localStorage.setItem('m7_svcs_dfp_v4',JSON.stringify(data.services));}catch(e){}
+    try{localStorage.setItem('m7_svcs_dfp_v5',JSON.stringify(data.services));}catch(e){}
     allServices=mapServices(data.services);
     if(document.activeElement!==cEl&&document.activeElement!==sEl)renderCats();
   }catch(e){if(!allServices.length){setOpt(cEl,'Error: '+e.message);setOpt(sEl,'Error');}}
@@ -804,7 +920,7 @@ function renderSvcs(){
   const sEl=document.getElementById('serviceSelect'),prev=sEl.value,selTp=document.getElementById('categorySelect').value;
   const list=getPlatformServices().filter(s=>!selTp||s.tp===selTp);
 
-  list.sort((a,b)=>((a.rateUsd||0)-(b.rateUsd||0))||(Number(a.service||a.id)-Number(b.service||b.id)));
+  list.sort((a,b)=>((a.rateIqd||0)-(b.rateIqd||0))||(Number(a.service||a.id)-Number(b.service||b.id)));
 
   const frag=document.createDocumentFragment();
   if(!list.length){
@@ -813,7 +929,8 @@ function renderSvcs(){
     list.forEach(s=>{
       const o=document.createElement('option');
       o.value=s.service||s.id;
-      o.textContent='\u200EM7-'+(s.service||s.id)+'\u200E • '+(s.trName[lang]||s.cleanName)+' • \u200E'+fmtUsd(s.rateUsd)+'\u200E';
+      const pIqd=s.rateIqd||Math.max(1,Math.round((s.rateUsd||0)*iqdRate));
+      o.textContent='\u200EM7-'+(s.service||s.id)+'\u200E • '+(s.trName[lang]||s.cleanName)+' • \u200E'+fmtIqd(pIqd)+' ('+fmtUsd(s.rateUsd)+')\u200E';
       frag.appendChild(o);
     });
   }
@@ -842,10 +959,12 @@ function updateInfo(){
 }
 
 function calcTotal(){
-  const w=T[lang].tot;if(!curSvc){setTxt('orderCost',w+': $0.00');return;}
+  const w=T[lang].tot;
+  if(!curSvc){setTxt('orderCost',w+': 0 IQD ($0.00)');return;}
   const q=Math.max(0,parseFloat(document.getElementById('orderQuantity').value)||0);
   const totalUsd=(q/1000)*(curSvc.rateUsd||0);
-  setTxt('orderCost',w+': '+fmtUsd(totalUsd));
+  const totalIqd=Math.round(totalUsd*iqdRate);
+  setTxt('orderCost',w+': '+fmtIqd(totalIqd)+' ('+fmtUsd(totalUsd)+')');
 }
 
 async function syncUser(){
@@ -856,7 +975,10 @@ async function syncUser(){
     if(d&&d.success){
       if(d.settings){
         if(d.settings.iqdRate)iqdRate=Number(d.settings.iqdRate)||1700;
-        if(d.settings.usdt)setTxt('displayUsdt',d.settings.usdt);
+        if(d.settings.usdt)WALLETS.usdt=d.settings.usdt;
+        if(d.settings.ton)WALLETS.ton=d.settings.ton;
+        if(d.settings.ltc)WALLETS.ltc=d.settings.ltc;
+        selectRefillMethod(curRefillMethod);
       }
       updateWalletUI(d.balance||0);
     }
@@ -881,20 +1003,19 @@ async function submitOrder(){
 }
 
 async function submitRefill(){
-  const method=document.getElementById('refillMethod').value;
-  if(method!=='USDT'){openSupportChat();return;}
-  const amount=parseFloat(document.getElementById('refillAmount').value)||0,note=document.getElementById('refillNote').value.trim(),m=document.getElementById('refillMsg'),t=T[lang];
+  if(curRefillMethod==='QiCard'){openSupportChat();return;}
+  const note=document.getElementById('refillNote').value.trim(),m=document.getElementById('refillMsg'),t=T[lang];
   if(!note){m.style.color='#ef4444';m.innerText=t.errRef;return;}
   m.style.color='#38bdf8';m.innerText='...';
   try{
-    const r=await fetch('/api/refill-request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({telegramId,username,method,amount,note})});
+    const r=await fetch('/api/refill-request',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({telegramId,username,method:curRefillMethod,note})});
     const d=await r.json();
     if(d&&d.success){
       m.style.color='#10b981';
       if(d.autoCredited&&d.newBalance!==undefined){
         updateWalletUI(d.newBalance);
-        const addedUsdt=parseFloat(d.creditedAmount||amount)||0;
-        const addedIqd=Math.round(addedUsdt*iqdRate);
+        const addedUsdt=parseFloat(d.creditedAmount||0)||0;
+        const addedIqd=d.creditedIqd!==undefined?Number(d.creditedIqd):Math.round(addedUsdt*iqdRate);
         m.innerText=t.okRef+' (+'+fmtIqd(addedIqd)+' / +'+fmtUsdt(addedUsdt)+')';
       }else{
         m.innerText=t.okRef;
@@ -936,7 +1057,9 @@ async function handleLogoClick(){
         document.getElementById('adminProfitInput').value=d.settings.profitPercentage||40;
         document.getElementById('adminIqdRateInput').value=d.settings.iqdRate||1700;
         document.getElementById('adminQicardInput').value=d.settings.qicard||'';
-        document.getElementById('adminUsdtInput').value=d.settings.usdt||'';
+        document.getElementById('adminUsdtInput').value=d.settings.usdt||WALLETS.usdt;
+        document.getElementById('adminTonInput').value=d.settings.ton||WALLETS.ton;
+        document.getElementById('adminLtcInput').value=d.settings.ltc||WALLETS.ltc;
         document.getElementById('adminBotTokenInput').value=d.settings.botToken||'';
         document.getElementById('adminChatIdInput').value=d.settings.adminChatId||telegramId;
         document.getElementById('adminApprovalMode').value=d.settings.approvalMode||'auto';
@@ -961,7 +1084,9 @@ async function saveAdminSettings(){
     profitPercentage:parseFloat(document.getElementById('adminProfitInput').value),
     iqdRate:parseFloat(document.getElementById('adminIqdRateInput').value)||1700,
     qicard:document.getElementById('adminQicardInput').value.trim(),
-    usdt:document.getElementById('adminUsdtInput').value.trim(),
+    usdt:document.getElementById('adminUsdtInput').value.trim()||WALLETS.usdt,
+    ton:document.getElementById('adminTonInput').value.trim()||WALLETS.ton,
+    ltc:document.getElementById('adminLtcInput').value.trim()||WALLETS.ltc,
     botToken:document.getElementById('adminBotTokenInput').value.trim(),
     adminChatId:document.getElementById('adminChatIdInput').value.trim(),
     approvalMode:document.getElementById('adminApprovalMode').value
@@ -969,6 +1094,10 @@ async function saveAdminSettings(){
   const r=await fetch('/api/admin/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();
   if(d&&d.success){
     iqdRate=payload.iqdRate;
+    WALLETS.usdt=payload.usdt;
+    WALLETS.ton=payload.ton;
+    WALLETS.ltc=payload.ltc;
+    selectRefillMethod(curRefillMethod);
     updateWalletUI(userBalUsd);
     document.getElementById('adminModal').style.display='none';
     fetchServices();
