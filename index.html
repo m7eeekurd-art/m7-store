@@ -991,7 +991,7 @@
           <small id="txtRateNoteTitle">💡 أسعار الشحن المعتمدة:</small>
           <div class="rate-pills">
             <div class="rate-pill-item">
-              <span>1 USDT / $1 Crypto</span>
+              <span>1 USDT / $1</span>
               <span id="ratePillUsdt" class="val">= 1,700 IQD</span>
             </div>
             <div class="rate-pill-item">
@@ -1001,18 +1001,23 @@
           </div>
         </div>
 
-        <!-- AUTOMATIC CRYPTO TOP-UP (USDT / TON / GRAM / LTC) -->
-        <div id="cryptoRefillBox">
+        <!-- AUTOMATIC TOP-UP (USDT / TON / GRAM / LTC) -->
+        <div id="autoRefillBox">
           <div class="pay-box">
             <div style="min-width:0;flex:1;">
-              <small id="cryptoWalletTitle">USDT (TRC20)</small>
-              <code id="displayCryptoWallet">TFNmJNgXNy8DUFUTqLGARuJJbA9dUgeyCS</code>
+              <small id="autoWalletTitle">USDT (TRC20)</small>
+              <code id="displayAutoWallet">TFNmJNgXNy8DUFUTqLGARuJJbA9dUgeyCS</code>
             </div>
-            <button class="copy-btn" onclick="copyText(document.getElementById('displayCryptoWallet').innerText,this)">📋 نسخ</button>
+            <button class="copy-btn" onclick="copyText(document.getElementById('displayAutoWallet').innerText,this)">📋 نسخ</button>
           </div>
 
-          <div id="cryptoAutoHint" class="manual-hint-box" style="border-color:rgba(16,185,129,0.32);background:rgba(16,185,129,0.08);">
-            أرسل أي مبلغ إلى العنوان أعلاه ثم الصق رمز العملية (TXID / Hash) ليتم التحقق وإضافة الرصيد تلقائياً خلال ثوانٍ.
+          <div id="autoPayHint" class="manual-hint-box" style="border-color:rgba(16,185,129,0.32);background:rgba(16,185,129,0.08);">
+            أرسل المبلغ إلى العنوان أعلاه، ثم أدخل كمية المبلغ المرسل ورمز العملية (TXID) للتحقق والشحن التلقائي.
+          </div>
+
+          <div class="field">
+            <label id="txtRefillLabel">المبلغ المرسل (USDT):</label>
+            <input id="refillAmount" class="inp" type="number" step="any" placeholder="10" />
           </div>
 
           <div class="field">
@@ -1086,6 +1091,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=40"></script>
+  <script src="/app.js?v=41"></script>
 </body>
 </html>
