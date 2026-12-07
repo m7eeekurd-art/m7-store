@@ -831,7 +831,6 @@
           <div id="langMenu" class="lang-menu">
             <div class="lang-item" onclick="setLang('ar')">🇮🇶 العربية</div>
             <div class="lang-item" onclick="setLang('en')">🇺🇸 English</div>
-            <div class="lang-item" onclick="setLang('ku_b')">☀️ کوردی (بادینی)</div>
           </div>
         </div>
       </div>
@@ -985,6 +984,10 @@
             <span class="pay-tab-title">QiCard / Mastercard</span>
             <span id="badgeManual" class="pay-tab-badge manual">خاص 💬</span>
           </button>
+          <button type="button" id="tabPayAsia" class="pay-tab-btn" onclick="selectRefillMethod('Asiacell')" style="grid-column: span 2;">
+            <span class="pay-tab-title">Asiacell (آسيا سيل)</span>
+            <span id="badgeManual2" class="pay-tab-badge manual">خاص 💬</span>
+          </button>
         </div>
 
         <div class="rate-note-box">
@@ -995,7 +998,7 @@
               <span id="ratePillUsdt" class="val">= 1,700 IQD</span>
             </div>
             <div class="rate-pill-item">
-              <span id="ratePillIqdLabel">1,700 IQD (QiCard / Mastercard)</span>
+              <span id="ratePillIqdLabel">1,700 IQD (QiCard / Mastercard / Asiacell)</span>
               <span class="val">= 1.00 USDT</span>
             </div>
           </div>
@@ -1030,18 +1033,18 @@
           </button>
         </div>
 
-        <!-- MANUAL SUPPORT (QiCard / Mastercard) -->
+        <!-- MANUAL SUPPORT (QiCard / Mastercard / Asiacell) -->
         <div id="manualSupportBox" style="display:none;">
           <div class="pay-box">
             <div>
-              <small>QiCard / Mastercard</small>
+              <small id="manualSupportTitle">QiCard / Mastercard / Asiacell</small>
               <code>@M7support</code>
             </div>
             <button id="txtChatSupportTop" class="copy-btn" onclick="openSupportChat()">💬 مراسلة الدعم</button>
           </div>
 
           <div id="txtManualHint" class="manual-hint-box">
-            اضغط أدناه لمراسلة الدعم في الخاص برسالة جاهزة لطلب رقم البطاقة للتحويل عبر QiCard أو Mastercard، وبعد التحويل أرسل صورة الإيصال ليتم شحن رصيدك فوراً:
+            اضغط أدناه لمراسلة الدعم في الخاص برسالة جاهزة لطلب رقم التحويل، وبعد التحويل أرسل صورة الإيصال ليتم شحن رصيدك فوراً:
           </div>
 
           <button class="btn-main" onclick="openSupportChat()">
@@ -1091,6 +1094,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=42"></script>
+  <script src="/app.js?v=43"></script>
 </body>
 </html>
